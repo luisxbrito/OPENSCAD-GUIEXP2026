@@ -1239,6 +1239,7 @@ STRINGS: dict[str, str] = {
     'Radio de la esquina': 'Raio do canto',
     'Una arista que se apoya en el otro cubo ya está redondeada o achaflanada: ahí no hay rincón que redondear. Quítale ese tratamiento o elige otros cubos.': 'Uma aresta apoiada no outro cubo já está arredondada ou chanfrada: ali não há canto interno para arredondar. Retire esse acabamento ou escolha outros cubos.',
     'Una esquina de la pieza que sobresale está achaflanada: el filete no puede dar la vuelta a un chaflán. Redondéala o déjala viva.': 'Um canto da peça saliente está chanfrado: o filete não pode contornar um chanfro. Arredonde-o ou deixe-o vivo.',
+    'Medir: clic en dos puntos de la pieza': 'Medir: clique em dois pontos da peça',
     'triángulos': 'triângulos',
     'Tuerca Autoblocante (DIN 985)': 'Porca autotravante (DIN 985)',
     'Tuerca hexagonal autoblocante {size} DIN 985': 'Porca sextavada autotravante {size} DIN 985',

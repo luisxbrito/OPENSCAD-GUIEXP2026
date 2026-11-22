@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QVBoxLayout,
                                QWidget)
 
 from ..i18n import tr
 from ..runner import VIEWS, Camera
+from .icons import VIEW_ICON, view_icon
 
 
 class _Canvas(QWidget):
@@ -133,8 +134,12 @@ class Viewport(QWidget):
         row.addWidget(self.pos_btn)
         self.view_buttons: dict[str, QPushButton] = {}
         for name in VIEWS:
-            b = QPushButton(tr(name))
+            b = QPushButton()
             b.setObjectName("viewButton")
+            b.setIcon(view_icon(VIEW_ICON[name]))      # icono del cubo con la cara de la vista
+            b.setIconSize(QSize(20, 20))
+            b.setAccessibleName(tr(name))
+            b.setToolTip(tr(name))
             b.clicked.connect(lambda _=False, n=name: self.set_view(n))
             self.view_buttons[name] = b
             row.addWidget(b)
@@ -176,7 +181,8 @@ class Viewport(QWidget):
         """Vuelve a escribir los textos de la barra del visor en el idioma activo."""
         self.title.setText(tr("Vista previa"))
         for name, b in self.view_buttons.items():
-            b.setText(tr(name))
+            b.setAccessibleName(tr(name))
+            b.setToolTip(tr(name))
         self.fit_btn.setText(tr("Ajustar"))
         self.auto.setText(tr("Actualizar sola"))
         self.setup.setText(tr("Elegir openscad…"))

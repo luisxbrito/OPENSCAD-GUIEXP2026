@@ -1239,6 +1239,7 @@ STRINGS: dict[str, str] = {
     'Radio de la esquina': 'Eckenradius',
     'Una arista que se apoya en el otro cubo ya está redondeada o achaflanada: ahí no hay rincón que redondear. Quítale ese tratamiento o elige otros cubos.': 'Eine Kante, die auf dem anderen Würfel aufliegt, ist schon gerundet oder gefast: dort gibt es keine Innenecke zum Runden. Entferne diese Bearbeitung oder wähle andere Würfel.',
     'Una esquina de la pieza que sobresale está achaflanada: el filete no puede dar la vuelta a un chaflán. Redondéala o déjala viva.': 'Eine Ecke des vorstehenden Teils ist gefast: die Hohlkehle kann nicht um eine Fase herumlaufen. Runde sie oder lass sie scharf.',
+    'Medir: clic en dos puntos de la pieza': 'Messen: zwei Punkte am Bauteil anklicken',
     'triángulos': 'Dreiecke',
     'Tuerca Autoblocante (DIN 985)': 'Sicherungsmutter (DIN 985)',
     'Tuerca hexagonal autoblocante {size} DIN 985': 'Sicherungsmutter {size} DIN 985',

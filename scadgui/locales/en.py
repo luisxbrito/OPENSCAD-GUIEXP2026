@@ -1239,6 +1239,7 @@ STRINGS: dict[str, str] = {
     'Radio de la esquina': 'Corner radius',
     'Una arista que se apoya en el otro cubo ya está redondeada o achaflanada: ahí no hay rincón que redondear. Quítale ese tratamiento o elige otros cubos.': 'An edge resting on the other cube is already rounded or chamfered: there is no inside corner there to round. Remove that finish or pick other cubes.',
     'Una esquina de la pieza que sobresale está achaflanada: el filete no puede dar la vuelta a un chaflán. Redondéala o déjala viva.': 'A corner of the protruding part is chamfered: the fillet cannot turn around a chamfer. Round it or leave it sharp.',
+    'Medir: clic en dos puntos de la pieza': 'Measure: click two points on the part',
     'triángulos': 'triangles',
     'Tuerca Autoblocante (DIN 985)': 'Lock nut (DIN 985)',
     'Tuerca hexagonal autoblocante {size} DIN 985': 'Self-locking hex nut {size} DIN 985',

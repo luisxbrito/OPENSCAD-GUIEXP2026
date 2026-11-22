@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QCheckBox, QCombo
 
 from .. import geometry as geo
 from ..i18n import tr
+from .icons import VIEW_ICON, measure_icon, view_icon
 
 CAMERAS = {  # elevación, azimut (la cámara mira hacia el centro desde esa dirección)
     "iso": (30.0, -55.0),
@@ -434,20 +435,26 @@ class Viewer3D(QWidget):
         row.addWidget(self.pos_btn)
         self.view_buttons: dict[str, QPushButton] = {}
         for name in VIEWS:
-            b = QPushButton(tr(name))
+            b = QPushButton()
             b.setObjectName("viewButton")
+            b.setIcon(view_icon(VIEW_ICON[name]))      # icono del cubo con la cara de la vista
+            b.setIconSize(QSize(20, 20))
             b.setCheckable(True)             # marcado: la vista en la que está la cámara
             self.view_buttons[VIEWS[name]] = b
-            b.setToolTip(tr("Tecla {key} (teclado numérico o fila de números)").format(key=SHORTCUT_OF[name]))
             b.clicked.connect(lambda _=False, n=name: self.set_view(n))
             row.addWidget(b)
+        self._label_view_buttons()
         self.fit_btn = QPushButton(tr("Ajustar"))
         self.fit_btn.setObjectName("viewButton")
         self.fit_btn.setToolTip(tr("Tecla Inicio: todo · Tecla . (punto): la selección"))
         self.fit_btn.clicked.connect(lambda: self.fit())   # clicked pasa un bool que fit() tomaría por la caja
         row.addWidget(self.fit_btn)
-        self.measure_btn = QPushButton(tr("Medir"))
+        self.measure_btn = QPushButton()
         self.measure_btn.setObjectName("viewButton")
+        self.measure_btn.setIcon(measure_icon())
+        self.measure_btn.setIconSize(QSize(20, 20))
+        self.measure_btn.setAccessibleName(tr("Medir"))
+        self.measure_btn.setToolTip(tr("Medir: clic en dos puntos de la pieza"))
         self.measure_btn.setCheckable(True)
         self.measure_btn.toggled.connect(self.set_measuring)
         row.addWidget(self.measure_btn)
@@ -1068,16 +1075,23 @@ class Viewer3D(QWidget):
                 return key
         return ""
 
+    def _label_view_buttons(self) -> None:
+        """Los botones de vista solo llevan icono: el nombre va en la ayuda (con su tecla) y como
+        nombre accesible."""
+        for name, cam in VIEWS.items():
+            b = self.view_buttons[cam]
+            b.setAccessibleName(tr(name))
+            b.setToolTip(f"{tr(name)} · " + tr("Tecla {key} (teclado numérico o fila de números)").format(
+                key=SHORTCUT_OF[name]))
+
     def retranslate_ui(self) -> None:
         """Vuelve a escribir los textos de la barra del visor en el idioma activo."""
         self.title.setText(tr("Vista 3D"))
-        for name, cam in VIEWS.items():
-            b = self.view_buttons[cam]
-            b.setText(tr(name))
-            b.setToolTip(tr("Tecla {key} (teclado numérico o fila de números)").format(key=SHORTCUT_OF[name]))
+        self._label_view_buttons()
         self.fit_btn.setText(tr("Ajustar"))
         self.fit_btn.setToolTip(tr("Tecla Inicio: todo · Tecla . (punto): la selección"))
-        self.measure_btn.setText(tr("Medir"))
+        self.measure_btn.setAccessibleName(tr("Medir"))
+        self.measure_btn.setToolTip(tr("Medir: clic en dos puntos de la pieza"))
         self.edge_btn.setText(tr("Elegir aristas"))
         self.edge_btn.setToolTip(tr("Elige aristas de cube y cylinder para redondearlas o achaflanarlas"))
         self.tree_btn.setText(tr("Árbol"))

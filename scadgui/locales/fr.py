@@ -1239,6 +1239,7 @@ STRINGS: dict[str, str] = {
     'Radio de la esquina': "Rayon de l'angle",
     'Una arista que se apoya en el otro cubo ya está redondeada o achaflanada: ahí no hay rincón que redondear. Quítale ese tratamiento o elige otros cubos.': "Une arête posée sur l'autre cube est déjà arrondie ou chanfreinée : il n'y a pas de coin intérieur à arrondir. Retirez cette finition ou choisissez d'autres cubes.",
     'Una esquina de la pieza que sobresale está achaflanada: el filete no puede dar la vuelta a un chaflán. Redondéala o déjala viva.': 'Un angle de la pièce en saillie est chanfreiné : le congé ne peut pas contourner un chanfrein. Arrondissez-le ou laissez-le vif.',
+    'Medir: clic en dos puntos de la pieza': 'Mesurer : cliquez sur deux points de la pièce',
     'triángulos': 'triangles',
     'Tuerca Autoblocante (DIN 985)': 'Écrou autobloquant (DIN 985)',
     'Tuerca hexagonal autoblocante {size} DIN 985': 'Écrou hexagonal autofreiné {size} DIN 985',

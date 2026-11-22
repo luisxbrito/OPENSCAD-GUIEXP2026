@@ -963,12 +963,16 @@ def test_barra_del_visor_cambia_de_idioma():
     w = window()
     set_language("es")
     w.retranslate_ui()
-    assert w.viewer.measure_btn.text() == "Medir" and w.viewer.view_buttons["iso"].text() == "Isométrica"
+    v = w.viewer                                        # los botones de vista y medir solo llevan icono
+    assert v.measure_btn.text() == "" and not v.measure_btn.icon().isNull()
+    assert v.measure_btn.accessibleName() == "Medir" and v.view_buttons["iso"].accessibleName() == "Isométrica"
+    assert v.view_buttons["front"].toolTip().startswith("Frontal · Tecla 1")
     set_language("en")
     try:
         w.retranslate_ui()
-        assert w.viewer.measure_btn.text() == "Measure", w.viewer.measure_btn.text()
-        assert w.viewer.view_buttons["iso"].text() == "Isometric"
+        assert w.viewer.measure_btn.accessibleName() == "Measure", w.viewer.measure_btn.accessibleName()
+        assert w.viewer.measure_btn.toolTip() == "Measure: click two points on the part"
+        assert w.viewer.view_buttons["iso"].accessibleName() == "Isometric"
         assert w.viewer.ruler_btn.text() == "Ruler" and w.viewer.explosion_label.text() == "Explode:"
         assert w.viewer.title.text() == "3D View"
         fallback = Viewport()
@@ -976,7 +980,8 @@ def test_barra_del_visor_cambia_de_idioma():
         fallback.retranslate_ui()
         set_language("en")
         fallback.retranslate_ui()
-        assert fallback.fit_btn.text() == "Fit" and fallback.view_buttons["Isométrica"].text() == "Isometric"
+        assert fallback.fit_btn.text() == "Fit" and fallback.view_buttons["Isométrica"].toolTip() == "Isometric"
+        assert fallback.view_buttons["Isométrica"].text() == "" and not fallback.view_buttons["Isométrica"].icon().isNull()
         fallback.deleteLater()
     finally:
         set_language("es")

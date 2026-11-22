@@ -1239,6 +1239,7 @@ STRINGS: dict[str, str] = {
     'Radio de la esquina': 'Raggio dello spigolo',
     'Una arista que se apoya en el otro cubo ya está redondeada o achaflanada: ahí no hay rincón que redondear. Quítale ese tratamiento o elige otros cubos.': "Uno spigolo appoggiato sull'altro cubo è già arrotondato o smussato: lì non c'è un angolo interno da raccordare. Togli quella finitura o scegli altri cubi.",
     'Una esquina de la pieza que sobresale está achaflanada: el filete no puede dar la vuelta a un chaflán. Redondéala o déjala viva.': 'Uno spigolo del pezzo sporgente è smussato: il raccordo non può girare attorno a uno smusso. Arrotondalo o lascialo vivo.',
+    'Medir: clic en dos puntos de la pieza': 'Misura: clic su due punti del pezzo',
     'triángulos': 'triangoli',
     'Tuerca Autoblocante (DIN 985)': 'Dado autobloccante (DIN 985)',
     'Tuerca hexagonal autoblocante {size} DIN 985': 'Dado esagonale autobloccante {size} DIN 985',
