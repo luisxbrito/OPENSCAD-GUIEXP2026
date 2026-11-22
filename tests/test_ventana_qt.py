@@ -1194,6 +1194,35 @@ def test_consola_no_marca_noerror_como_error():
         w.log = real
 
 
+def test_filetes_interiores_desde_la_ventana():
+    """Con dos cubos seleccionados, el comando pide el radio y añade el grupo de filetes dentro de
+    la unión (se deshace de una vez); con una selección que no vale, avisa y no toca nada."""
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+    from scadgui.i18n import set_language
+    from scadgui.parser import parse
+    set_language("es")
+    w = window()
+    w.set_document(parse("union() {\n  cube([60, 40, 10]);\n  translate([20, 10, 10]) cube([20, 20, 20]);\n}\n"))
+    u = w.doc.children[0]
+    real_ask, real_warn = QInputDialog.getDouble, QMessageBox.warning
+    warned = []
+    QInputDialog.getDouble = staticmethod(lambda *a, **k: (2.5, True))
+    QMessageBox.warning = staticmethod(lambda *a, **k: warned.append(a[2]))
+    try:
+        w.select_ids([u.children[0].id, u.children[1].children[0].id])
+        w.run_command("concave_fillets")
+        group = u.children[-1]
+        assert group.kind == "group" and len(group.children) == 8 and not warned
+        assert "concave_wrap(r = 2.5)" in w.code.text.toPlainText()
+        w.undo()
+        assert len(w.doc.children[0].children) == 2
+        w.select_ids([w.doc.children[0].children[0].id])               # un solo cubo
+        w.run_command("concave_fillets")
+        assert warned and len(w.doc.children[0].children) == 2
+    finally:
+        QInputDialog.getDouble, QMessageBox.warning = real_ask, real_warn
+
+
 def test_calculadora_de_transmision():
     """La calculadora busca al cambiar los datos, admite velocidades, avisa si no hay solución y, al
     aceptar, añade el tren como un grupo (que se deshace de una vez)."""

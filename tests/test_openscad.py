@@ -728,7 +728,8 @@ def test_plano_tecnico_en_pdf_del_tamano_de_la_hoja():
         run = subprocess.run([EXE, "-o", svg, src], capture_output=True, text=True, timeout=600)
         assert run.returncode == 0, run.stderr[-800:]
         text = open(svg, encoding="utf-8").read()
-        assert view_box(text) == (0, -h, w, h)
+        vx, vy, vw, vh = view_box(text)                # OpenSCAD 2026 deja 1 mm de margen alrededor
+        assert vx <= 0 and vy <= -h and vx + vw >= w and vy + vh >= 0
         lined = line_drawing(text)
         assert 'fill="none"' in lined and "lightgray" not in lined and lined.count(" z") == text.count(" z")
         svg_to_pdf(svg, pdf, w, h, "Lámina")
@@ -789,6 +790,50 @@ def test_openscad_sin_enable_no_rompe_la_vista():
         assert got and got[0] and os.path.getsize(got[0]) > 0, logs[-5:]
         if forced and not supported:
             assert not runner.enable_supported and any("--enable" in line for line in logs if "OpenSCAD" in line)
+
+
+def test_filetes_concavos_en_openscad():
+    """Los tres módulos pesan lo mismo que su gemelo de la vista aproximada, y una base con un
+    resalte y un rincón de dos paredes, con sus filetes, sale sin avisos ni «assertion violation»
+    con CGAL y con Manifold, y pesa los cubos más lo que los filetes añaden en el hueco."""
+    import numpy as np
+    from scadgui import fillets as f
+    from scadgui.edges import concave_fillet_group
+    from scadgui.geometry import build_ghosts, revolve, lib_ctx
+    r, e = 3.0, f.OVERLAP
+    doc = parse("concave_fillet(r = 3, length = 30);\nconcave_corner(r = 3);\nconcave_wrap(r = 3);\n")
+    ghosts = build_ghosts(doc)
+    for node in doc.children:
+        single = Document()
+        single.children.append(node)
+        assert abs(volume_of(generate(single).text) - abs(signed_volume(ghosts[node.id]))) < 0.01, node.kind
+    strip = f.section_area(r, 0, e) - (r + e) * e - e * r                       # lo que queda en el hueco
+    wrap = abs(signed_volume(revolve(f.wrap_section(r, 0, e), lib_ctx({}), 90.0))) - \
+        abs(signed_volume(revolve(np.array([[0, -e], [r, -e], [r, 0], [0, 0]]), lib_ctx({}), 90.0)))
+    corner = f.corner_volume(r, 0, e) - ((r + e) ** 3 - r ** 3)
+    code = ("union() {\n  cube([60, 50, 10]);\n  translate([25, 10, 10]) cube([20, 20, 20]);\n"
+            "  translate([0, 0, 10]) cube([6, 50, 25]);\n  translate([6, 44, 10]) cube([54, 6, 25]);\n}\n")
+    model = parse(code)
+    ids = [n.id for n, _, _ in model.walk() if getattr(n, "kind", "") == "cube"]
+    target, group = concave_fillet_group(model, ids, r)
+    target.append(group)
+    lengths = sum(c.children[0].params["length"] for c in group.children if c.children[0].kind == "concave_fillet")
+    wraps = sum(c.children[0].kind == "concave_wrap" for c in group.children)
+    corners = sum(c.children[0].kind == "concave_corner" for c in group.children)
+    assert (wraps, corners) == (4, 1), (wraps, corners)
+    want = 60 * 50 * 10 + 20 ** 3 + 6 * 50 * 25 + 54 * 6 * 25 + lengths * strip + wraps * wrap + corners * corner
+    text = generate(model).text
+    for extra in _engines():
+        folder = tempfile.mkdtemp()
+        src, out = os.path.join(folder, "m.scad"), os.path.join(folder, "m.stl")
+        with open(src, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        run = subprocess.run([EXE, *extra, "-o", out, src], capture_output=True, text=True, timeout=600)
+        log = run.stdout + run.stderr
+        assert run.returncode == 0 and "WARNING" not in log and "ERROR" not in log, log[-800:]
+        assert "assertion" not in log.lower(), log[-800:]
+        got = abs(signed_volume(load_stl(out)))
+        assert abs(got - want) < max(0.05, want * 1e-6), (extra, got, want)
 
 if __name__ == "__main__":
     if not EXE:

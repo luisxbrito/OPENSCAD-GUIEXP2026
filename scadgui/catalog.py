@@ -216,6 +216,27 @@ _add(Spec("grid_array", "Matriz rectangular", "array", True, (
 
 # --- Aristas redondeadas ----------------------------------------------------
 # Se crean al redondear o achaflanar aristas en el visor; no tienen botón en la cinta.
+# Filetes cóncavos (fillets.py): los coloca el comando de redondear aristas interiores, cada uno
+# con su multmatrix, pero también se pueden poner a mano.
+_add(Spec("concave_fillet", "Filete cóncavo", "edges", False, (
+    Param("r", "num", 2, label="Radio", minimum=0.01, step=0.5),
+    Param("length", "num", 20, label="Longitud", minimum=0.01),
+    Param("overlap", "num", 0.01, optional=True, label="Entrada en el apoyo", minimum=0.001, step=0.01),
+    FN,
+), keyword="module", hint="Rellena el rincón interior entre las caras y = 0 y z = 0 (material por debajo) "
+   "a lo largo de X: la superficie que deja una bola de ese radio rodando por las dos caras."))
+_add(Spec("concave_corner", "Esquina de filetes cóncavos", "edges", False, (
+    Param("r", "num", 2, label="Radio", minimum=0.01, step=0.5),
+    Param("overlap", "num", 0.01, optional=True, label="Entrada en el apoyo", minimum=0.001, step=0.01),
+    FN,
+), keyword="module", hint="Rincón donde se juntan tres filetes cóncavos del mismo radio: un octante de "
+   "esfera con el centro en (r, r, r), tangente a las tres caras. Los filetes se acortan r al llegar."))
+_add(Spec("concave_wrap", "Vuelta de filete cóncavo", "edges", False, (
+    Param("r", "num", 2, label="Radio", minimum=0.01, step=0.5),
+    Param("overlap", "num", 0.01, optional=True, label="Entrada en el apoyo", minimum=0.001, step=0.01),
+    FN,
+), keyword="module", hint="El filete cóncavo dando la vuelta de 90° alrededor de una esquina convexa "
+   "(el eje Z), apoyado en z = 0."))
 _add(Spec("cube_edges", "Cubo con aristas", "edges", False, (
     Param("size", "vec3", [10, 10, 10], label="Tamaño"),
     Param("center", "bool", False, label="Centrado"),
@@ -617,6 +638,9 @@ ICONS = {
     "worm_gear": ("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z"
                  " M2.2 8.5c4-2 15.6-2 19.6 0 M2.2 15.5c4 2 15.6 2 19.6 0"),
     "cube_edges": "M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5 M17 4.2a4 4 0 0 1 3 3.3",
+    "concave_fillet": "M4 4v16h16 M4 12a8 8 0 0 0 8 8",
+    "concave_corner": "M4 4v16h16 M4 20l5-5 M4 12a8 8 0 0 0 8 8",
+    "concave_wrap": "M4 20h16 M12 20a8 8 0 0 1 8-8 M12 20v-8 M12 12h8",
     "cylinder_edges": "M5 8c0-1.7 3.1-3 7-3s7 1.3 7 3v10c0 1.7-3.1 3-7 3s-7-1.3-7-3z M5 8c0 1.7 3.1 3 7 3s7-1.3 7-3",
     "linear_array": "M2 9h5v6H2z M9.5 9h5v6h-5z M17 9h5v6h-5z M4 5h16 M17 2.5L20 5l-3 2.5",
     "polar_array": ("M10 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0z M3.1 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0z "

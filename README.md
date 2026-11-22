@@ -42,6 +42,13 @@ OpenSCAD code that you can read, edit by hand and open in regular OpenSCAD.
 - Model tree with multi-selection, drag and drop, wrap and unwrap, duplicate, and the `# % ! *`
   modifiers. It can float over the 3D view, like the browser in Fusion.
 - **Rounded and chamfered edges**: click edges of a `cube`, or the rim of a `cylinder`, in the 3D view.
+- **Inside (concave) fillets** between cubes that touch face to face (*Booleans › Inside fillets*, or
+  *Design › Inside fillets between cubes…*): select the cubes, give the radius, and every inside edge
+  gets a rolling-ball fillet. Where three inside edges meet in a corner they close with a sphere
+  octant, each fillet set back by the radius, and around the outside corner of a boss the fillet
+  turns 90°. The pieces are normal modules (`concave_fillet`, `concave_corner`, `concave_wrap`) in a
+  group, each in its own `multmatrix`, so they can be edited or deleted. Cubes must be inside
+  unions, groups or translations (no rotations).
 - **Arrays**: linear, polar and grid, written as plain `for` loops and recognised again on reopening.
 - Boolean helper that shows which solid is the base of a `difference` and which are subtracted.
 - Global variables panel, and *convert selection to a parametric module*.

@@ -135,6 +135,9 @@ class Ribbon(QTabWidget):
          "Lámina con vistas ortogonales, isométrica, marco y cajetín."),
         ("bool", "bool_wizard", "difference", "Asistente ·\nBooleano",
          "Configura qué sólido es la base y cuáles se restan, unen o intersectan."),
+        ("bool", "concave_fillets", "concave_fillet", "Filetes ·\ninteriores",
+         "Redondea las aristas interiores entre los cubos seleccionados que se tocan cara con cara: "
+         "tramos, vueltas alrededor de las esquinas y esquinas de bola."),
         ("adv", "lattice_wizard", "lattice", "Estructuras ·\nAligeradas",
          "Generador de estructuras aligeradas, lattice celular y TPMS Gyroid."),
     )
@@ -154,7 +157,7 @@ class Ribbon(QTabWidget):
         "transform": ((N_("Posición"), ("translate", "rotate", "mirror")), (N_("Tamaño"), ("scale", "resize", "multmatrix")),
                       (N_("Apariencia"), ("color",))),
         "bool": ((N_("Combinar"), ("union", "difference", "intersection")), (N_("Organizar"), ("group",)),
-                 (N_("Asistentes"), ("bool_wizard",))),
+                 (N_("Asistentes"), ("bool_wizard", "concave_fillets"))),
         "extrude": ((N_("Extruir"), ("linear_extrude", "rotate_extrude")), (N_("3D → 2D"), ("projection",))),
         "array": ((N_("Matrices"), ("linear_array", "polar_array", "grid_array")),),
         "adv": ((N_("Envolventes"), ("hull", "minkowski")), (N_("Otros"), ("fill", "render", "roof")),
@@ -520,6 +523,9 @@ class MainWindow(QMainWindow):
         self.a_make_module = self._act("Convertir en módulo…", self.convert_to_module, "Ctrl+M", "group",
                                        "Convierte la selección en un módulo reutilizable con parámetros")
         self.a_del = self._act("Eliminar", self.delete_selected, S.Delete, "delete")
+        self.a_concave = self._act("Filetes interiores entre cubos…", self.add_concave_fillets, None,
+                                   "concave_fillet", tip="Redondea las aristas interiores entre los cubos "
+                                   "seleccionados que se tocan cara con cara")
         self.a_bool_wizard = self._act("Asistente booleano…", self.open_boolean_dialog, "Ctrl+Shift+O", "difference",
                                        "Asistente interactivo para restar, unir o intersecar sólidos")
         self.a_operation_helper = self._act("Guía y Helper de operaciones…", self.open_operation_helper, "Ctrl+H", "preview",
@@ -565,6 +571,7 @@ class MainWindow(QMainWindow):
         m_design = mb.addMenu(tr("&Diseño"))
         m_design.addAction(self.a_make_module)
         m_design.addAction(self.a_bool_wizard)
+        m_design.addAction(self.a_concave)
         m_design.addAction(self.a_operation_helper)
         m_design.addAction(self.a_sketch)
         m_design.addAction(self.a_hardware)
@@ -1787,6 +1794,40 @@ class MainWindow(QMainWindow):
                    "none": tr("Aristas sin tratar: {n}")}[mode]
         self.statusBar().showMessage(message.format(n=len(edges)), 4000)
 
+    def add_concave_fillets(self) -> None:
+        """Filetes cóncavos en las aristas interiores entre los cubos seleccionados."""
+        from PySide6.QtWidgets import QInputDialog
+        from ..edges import concave_fillet_group
+        ids = self.selected_ids()
+        try:
+            # La selección se comprueba antes de pedir el radio, con uno que siempre cabe.
+            concave_fillet_group(self.doc.snapshot(), ids, 1e-6)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Filetes interiores"), str(exc))
+            return
+        last = float(self.settings.value("concave_fillet_r", 2.0) or 2.0)
+        r, ok = QInputDialog.getDouble(self, tr("Filetes interiores"), tr("Radio de los filetes (mm):"),
+                                       last, 0.01, 1000.0, 2)
+        if not ok:
+            return
+        try:
+            concave_fillet_group(self.doc.snapshot(), ids, r)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Filetes interiores"), str(exc))
+            return
+        self.settings.setValue("concave_fillet_r", r)
+        made = {}
+
+        def change():
+            target, group = concave_fillet_group(self.doc, ids, r)
+            target.append(group)
+            made["group"] = group
+        self.mutate(change)
+        group = made.get("group")
+        if group is not None:
+            self.select_ids([group.id])
+            self.statusBar().showMessage(tr("Filetes interiores: {n} piezas").format(n=len(group.children)), 4000)
+
     def set_difference_base(self, diff_id: int, new_base_id: int) -> None:
         def change():
             self.doc.set_difference_base(diff_id, new_base_id)
@@ -1804,6 +1845,9 @@ class MainWindow(QMainWindow):
     def run_command(self, kind: str) -> None:
         if kind == "bool_wizard":
             self.open_boolean_dialog()
+            return
+        if kind == "concave_fillets":
+            self.add_concave_fillets()
             return
         if kind == "sketch2d":
             self.open_sketch_dialog()

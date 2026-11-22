@@ -48,7 +48,10 @@ scadgui/                   lógica SIN Qt (se prueba sin PySide6)
   operations.py            textos y ajustes rápidos de la guía de cada operación
   library.py               módulos propios (cube_edges, cylinder_edges) que se escriben en el .scad
   library_old.py           los mismos con los comentarios en español, para reconocer archivos viejos
-  edges.py                 redondear/achaflanar: cube ↔ cube_edges, cylinder ↔ cylinder_edges
+  edges.py                 redondear/achaflanar: cube ↔ cube_edges, cylinder ↔ cylinder_edges;
+                           concave_fillet_group: filetes cóncavos entre cubos que se tocan
+  fillets.py               filetes cóncavos (bola rodante): sección, esquina de bola, aristas
+                           cóncavas entre cubos y qué pieza va en cada una (sin Qt)
   radii.py                 r/d/r1/d1/r2/d2 sin choques (las reglas de prioridad de OpenSCAD)
   code_assist.py           plantillas, fragmentos y ayuda de parámetros del editor
   runner.py                QProcess que llama a openscad (única pieza de Qt fuera de ui/)
@@ -157,6 +160,15 @@ CONTRIBUTING.md            guía en inglés para quien quiera modificar la aplic
     mitad del lado). La intersección de prismas da esquinas "pellizcadas" (cruce de tres
     cilindros), que fue lo que se vio en la primera versión.
     `geometry.cube_edges` es una aproximación por planos (las esferas con pocos planos).
+    Filetes cóncavos (`fillets.py`): no hay booleanas en las piezas. El tramo es un
+    `linear_extrude` de la sección (cuadrado [0, r]² menos el círculo de centro (r, r)), la
+    vuelta un `rotate_extrude(angle = 90)` de esa sección y la esquina un único `polyhedron`
+    (cubo [−e, r]³ menos la bola de centro (r, r, r)) con el casquete triangulado en una malla
+    i + j + k = n cuyos bordes tienen los mismos ángulos que la sección. Las caras planas entran
+    `overlap` (0,01 mm) en el material de apoyo: así la unión nunca junta caras coplanarias.
+    Probado sin avisos con CGAL 2021, CGAL 2026 y Manifold. El retranqueo (r en cada tramo que
+    llega a una esquina de bola) lo calcula `plan_fillets`; un tercer cubo que tapa parte de una
+    arista la recorta (`_exposed`).
 15. **Comprobar el `.scad` con OpenSCAD real** (`tests/test_openscad.py`) cuando se toque
     `library.py` o la forma del código generado; hay que probar CGAL y Manifold.
 16. **Cada cambio se guarda en git** (repositorio en esta carpeta). Un commit por cambio

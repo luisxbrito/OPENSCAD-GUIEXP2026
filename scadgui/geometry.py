@@ -1021,6 +1021,38 @@ def pipe_flange(p, ctx) -> Optional[Tris]:
     return revolve(prof, lib_ctx(ctx))
 
 
+def concave_fillet(p, ctx) -> Optional[Tris]:
+    """Tramo de filete cóncavo: la sección de fillets.section extruida a lo largo de X."""
+    from . import fillets
+    r, length = _num(p.get("r", 2)), _num(p.get("length", 20))
+    e = _num(p.get("overlap", fillets.OVERLAP), fillets.OVERLAP)
+    if None in (r, length, e) or r <= 0 or length <= 0:
+        return None
+    mesh = prism(fillets.section(r, ctx.get("fn", 0), e), length)
+    return mesh[:, :, [2, 0, 1]]                     # (u, v, h) -> (x = h, y = u, z = v)
+
+
+def concave_corner(p, ctx) -> Optional[Tris]:
+    """Esquina de bola: el mismo poliedro que escribe el módulo."""
+    from . import fillets
+    r = _num(p.get("r", 2))
+    e = _num(p.get("overlap", fillets.OVERLAP), fillets.OVERLAP)
+    if None in (r, e) or r <= 0:
+        return None
+    pts, faces = fillets.corner_mesh(r, ctx.get("fn", 0), e)
+    return np.array([[pts[f[0]], pts[b], pts[c]] for f in faces for b, c in zip(f[1:-1], f[2:])])
+
+
+def concave_wrap(p, ctx) -> Optional[Tris]:
+    """Vuelta de 90°: la sección girada alrededor de Z, como rotate_extrude(angle = 90)."""
+    from . import fillets
+    r = _num(p.get("r", 2))
+    e = _num(p.get("overlap", fillets.OVERLAP), fillets.OVERLAP)
+    if None in (r, e) or r <= 0:
+        return None
+    return revolve(fillets.wrap_section(r, ctx.get("fn", 0), e), lib_ctx(ctx), 90.0)
+
+
 def camshaft_main_shaft(p, ctx) -> Optional[Tris]:
     """Eje del árbol de levas: cilindro de z = 0 a z = length."""
     length, d = _num(p.get("length", 250)), _num(p.get("d", 25))
@@ -1508,6 +1540,12 @@ def solid(node, ctx) -> dict:
         mesh = pipe_flange(p, ctx)
     elif k == "camshaft_main_shaft":
         mesh = camshaft_main_shaft(p, ctx)
+    elif k == "concave_fillet":
+        mesh = concave_fillet(p, ctx)
+    elif k == "concave_corner":
+        mesh = concave_corner(p, ctx)
+    elif k == "concave_wrap":
+        mesh = concave_wrap(p, ctx)
     elif k == "cam_lobe":
         mesh = cam_lobe(p)
     elif k == "camshaft_bearing":

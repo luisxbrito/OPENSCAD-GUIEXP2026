@@ -32,7 +32,7 @@ def roundtrip(text):
 
 
 def test_catalogo_completo():
-    assert len(SPECS) == 51  # 30 módulos de OpenSCAD + 3 matrices + 2 de aristas + 16 de mecánica
+    assert len(SPECS) == 54  # 30 módulos de OpenSCAD + 3 matrices + 2 de aristas + 3 de filetes + 16 de mecánica
     for key, _, _ in CATEGORIES:
         assert specs_in(key), key
     for name in SPECS:
@@ -890,6 +890,75 @@ def test_versiones_antiguas_de_la_biblioteca_se_reconocen():
     assert not missing, sorted(set(missing))
 
 
+def _fillet_doc(code):
+    from scadgui.edges import concave_fillet_group
+    doc = parse(code)
+    ids = [n.id for n, _, _ in doc.walk() if getattr(n, "kind", "") == "cube"]
+    return doc, ids, concave_fillet_group
+
+
+def test_filetes_concavos_resalte_y_rincon():
+    """Un resalte sobre una base da cuatro tramos y una vuelta en cada esquina convexa, sin
+    retranqueo. Un rincón de suelo y dos paredes da tres tramos y una esquina de bola, y cada tramo
+    se acorta r en ese extremo. Un tercer cubo que tapa parte de una arista la recorta."""
+    import numpy as np
+    doc, ids, group_of = _fillet_doc("union() {\n  cube([60, 40, 10]);\n  translate([20, 10, 10]) cube([20, 20, 20]);\n}\n")
+    target, group = group_of(doc, ids, 3)
+    assert target is doc.children[0].children                        # dentro de la unión: suma material
+    kinds = sorted(c.children[0].kind for c in group.children)
+    assert kinds == ["concave_fillet"] * 4 + ["concave_wrap"] * 4
+    assert all(c.kind == "multmatrix" for c in group.children)
+    assert sorted(c.children[0].params["length"] for c in group.children
+                  if c.children[0].kind == "concave_fillet") == [20, 20, 20, 20]
+    for c in group.children:
+        m = np.array(c.params["m"], dtype=float)
+        assert np.isclose(np.linalg.det(m[:3, :3]), 1)                # giros, nunca espejos
+        if c.children[0].kind == "concave_wrap":
+            # cada vuelta va en el cuadrante de fuera de su esquina del resalte (20..40 × 10..30)
+            corner, x, y = m[:3, 3], m[:3, 0], m[:3, 1]
+            assert corner[2] == 10 and corner[0] in (20, 40) and corner[1] in (10, 30)
+            probe = corner + 0.5 * (x + y)
+            assert not (20 < probe[0] < 40 and 10 < probe[1] < 30)
+    doc, ids, group_of = _fillet_doc("union() {\n  cube([50, 50, 5]);\n  translate([0, 0, 5]) cube([5, 50, 25]);\n"
+                                     "  translate([5, 0, 5]) cube([45, 5, 25]);\n}\n")
+    target, group = group_of(doc, ids, 3)
+    pieces = sorted((c.children[0].kind, c.children[0].params.get("length", 0)) for c in group.children)
+    assert pieces == [("concave_corner", 0), ("concave_fillet", 22), ("concave_fillet", 42), ("concave_fillet", 42)]
+    corner = next(c for c in group.children if c.children[0].kind == "concave_corner")
+    assert np.array(corner.params["m"])[:3, 3].tolist() == [5, 5, 5]
+    # Ida y vuelta: el grupo se genera y se vuelve a leer igual, con los módulos al final
+    target.append(group)
+    text = generate(doc).text
+    assert text.count("module concave_fillet(") == 1 and text.count("module concave_corner(") == 1
+    assert generate(parse(text)).text == text
+
+
+def test_filetes_concavos_avisan_de_lo_que_no_se_puede():
+    """Cada caso que no se puede resolver da un motivo, y el modelo no se toca."""
+    from scadgui.i18n import set_language
+    set_language("es")
+    cases = (
+        ("cube(10);\nsphere(5);\n", "Selecciona dos o más cubos"),
+        ("cube(10);\ntranslate([20, 0, 0]) cube(10);\n", "no se tocan"),
+        ("cube(10);\nrotate([0, 0, 10]) translate([0, 0, 10]) cube(5);\n", "giros"),
+        ("difference() {\n  cube(10);\n  translate([0, 0, 10]) cube(5);\n}\n", "restas"),
+        ("cube([60, 40, 10]);\ntranslate([20, 10, 10]) cube([20, 20, 20]);\n", "cara de apoyo"),  # radio 25
+        ("cube(n);\ntranslate([0, 0, 10]) cube(5);\n", "expresión"),
+    )
+    for code, why in cases:
+        doc, ids, group_of = _fillet_doc(code)
+        if why == "Selecciona dos o más cubos":
+            ids = [n.id for n in doc.children]
+        before = generate(doc).text
+        try:
+            group_of(doc, ids, 25 if why == "cara de apoyo" else 2)
+        except ValueError as exc:
+            assert why in str(exc), (code, str(exc))
+        else:
+            raise AssertionError(f"debía fallar: {code}")
+        assert generate(doc).text == before
+
+
 def test_tornilleria_medidas_y_metricas_validas():
     from scadgui import hardware as hw
     # solo se ofrecen las métricas que existen en cada norma, y una inexistente es un error
@@ -1132,7 +1201,8 @@ def test_modulos_propios_con_comentarios_en_ingles():
                                                        "camshaft_main_shaft", "cam_lobe",
                                                        "camshaft_bearing", "camshaft_end",
                                                        "herringbone_gear", "worm",
-                                                       "worm_gear"}  # nacieron en inglés
+                                                       "worm_gear", "concave_fillet",
+                                                       "concave_corner", "concave_wrap"}  # nacieron en inglés
     for name, code in LIBRARY.items():
         assert all(c.isascii() for c in re.findall(r"//[^\n]*", code)), name
         assert "written by OpenSCAD GUI Mejorada" in code and "lo escribe" not in code, name

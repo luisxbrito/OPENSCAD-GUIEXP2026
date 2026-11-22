@@ -721,7 +721,66 @@ CAMSHAFT_END = '''module camshaft_end(d = 20, length = 25, position = 0, end_typ
   }
 }'''
 
-LIBRARY = {"cube_edges": CUBE_EDGES, "cylinder_edges": CYLINDER_EDGES, "spur_gear": SPUR_GEAR,
+CONCAVE_FILLET = '''module concave_fillet(r = 2, length = 20, overlap = 0.01) {
+  // Concave fillet (written by OpenSCAD GUI Mejorada): fills the inside corner between two
+  // support faces, the planes y = 0 and z = 0 (their material is at y < 0 and z < 0), along X
+  // from 0 to length. A ball of radius r rolling on both faces has its centre on the spine
+  // m(x) = [x, r, r] and touches them on the rails m - r * [0, 1, 0] and m - r * [0, 0, 1]: the
+  // section is the square [0, r]^2 minus the circle centred at [r, r], a cylinder tangent (G1)
+  // to both faces. The flat sides go "overlap" into the supports, so a union never has to merge
+  // coplanar faces.
+  n = max(1, ceil(($fn > 0 ? $fn : 16) / 4));
+  e = max(overlap, 0.001);
+  arc = [for (i = [0 : n]) let(t = 90 * i / n) [r - r * sin(t), r - r * cos(t)]];
+  rotate([90, 0, 90]) linear_extrude(length, convexity = 4)
+    polygon(concat([[-e, -e], [r, -e]], arc, [[-e, r]]));
+}'''
+
+CONCAVE_CORNER = '''module concave_corner(r = 2, overlap = 0.01) {
+  // Ball corner where three concave fillets meet (written by OpenSCAD GUI Mejorada): the cube
+  // [-e, r]^3 minus the ball of radius r centred at [r, r, r], tangent to the three support
+  // planes x = 0, y = 0 and z = 0 (their material is on the negative side). On the planes x = r,
+  // y = r and z = r its edge is the quarter circle of the concave_fillet section, so each fillet
+  // is set back r from the corner and meets the sphere tangentially (G1) along it.
+  // The cap is a triangular grid i + j + k = n with direction normalize(sin(90 i / n),
+  // sin(90 j / n), sin(90 k / n)): uniform angles along its borders, point for point the
+  // fillet's section. Built as one clean polyhedron (no booleans, no repeated points).
+  n = max(1, ceil(($fn > 0 ? $fn : 16) / 4));
+  e = max(overlap, 0.001);
+  function idx(i, j) = i * (n + 1) - i * (i - 1) / 2 + j;
+  function dir(i, j) = let(v = [sin(90 * i / n), sin(90 * j / n), sin(90 * (n - i - j) / n)]) v / norm(v);
+  cap = [for (i = [0 : n]) for (j = [0 : n - i]) [r, r, r] - r * dir(i, j)];
+  m = len(cap);
+  // corners of the box: o = m, x = m + 1, y = m + 2, z = m + 3, xy = m + 4, xz = m + 5, yz = m + 6
+  box = [[-e, -e, -e], [r, -e, -e], [-e, r, -e], [-e, -e, r], [r, r, -e], [r, -e, r], [-e, r, r]];
+  tris = [for (i = [0 : n - 1]) for (j = [0 : n - 1 - i]) each concat(
+            [[idx(i, j + 1), idx(i + 1, j), idx(i, j)]],
+            i + j + 1 < n ? [[idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j)]] : [])];
+  edge_x = [for (j = [n : -1 : 0]) idx(0, j)];       // cap border on x = r
+  edge_y = [for (i = [0 : n]) idx(i, 0)];            // cap border on y = r
+  edge_z = [for (i = [n : -1 : 0]) idx(i, n - i)];   // cap border on z = r
+  polyhedron(concat(cap, box), concat(tris, [
+    [m, m + 2, m + 6, m + 3], [m, m + 3, m + 5, m + 1], [m, m + 1, m + 4, m + 2],
+    concat([m + 1, m + 5], edge_x, [m + 4]),
+    concat([m + 2, m + 4], edge_y, [m + 6]),
+    concat([m + 3, m + 6], edge_z, [m + 5])]), convexity = 4);
+}'''
+
+CONCAVE_WRAP = '''module concave_wrap(r = 2, overlap = 0.01) {
+  // Concave fillet turning 90 degrees around a convex edge (written by OpenSCAD GUI Mejorada):
+  // the edge is the Z axis, the support floor is z = 0 (material below) and the fillet goes round
+  // the quadrant x >= 0, y >= 0. It sweeps the concave_fillet section (u = distance from the edge,
+  // v = height) around the edge: a torus patch tangent (G1) to the two straight fillets that end
+  // at its sides.
+  n = max(1, ceil(($fn > 0 ? $fn : 16) / 4));
+  e = max(overlap, 0.001);
+  arc = [for (i = [0 : n]) let(t = 90 * i / n) [r - r * sin(t), r - r * cos(t)]];
+  rotate_extrude(angle = 90, convexity = 4, $fn = ($fn > 0 ? $fn : 16))
+    polygon(concat([[0, -e], [r, -e]], arc, [[0, r]]));
+}'''
+
+LIBRARY = {"cube_edges": CUBE_EDGES, "concave_fillet": CONCAVE_FILLET, "concave_corner": CONCAVE_CORNER,
+           "concave_wrap": CONCAVE_WRAP, "cylinder_edges": CYLINDER_EDGES, "spur_gear": SPUR_GEAR,
            "helical_gear": HELICAL_GEAR, "herringbone_gear": HERRINGBONE_GEAR, "rack": RACK,
            "bevel_gear": BEVEL_GEAR, "worm": WORM, "worm_gear": WORM_GEAR, "pulley": PULLEY,
            "v_pulley": V_PULLEY, "spline": SPLINE, "cam": CAM, "shaft_bore": SHAFT_BORE,

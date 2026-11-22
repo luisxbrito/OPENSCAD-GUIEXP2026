@@ -800,6 +800,42 @@ def test_ejes_de_los_taladros_en_el_plano():
     assert [round(f[1]) for f in circles(two)] == [9]                         # concéntricas: un eje
 
 
+def test_filetes_concavos_geometria_y_continuidad():
+    """Sección y esquina convergen a sus valores exactos, la esquina es una malla cerrada, y el
+    borde de la esquina en el plano x = r es, punto por punto, la sección del tramo: tramo y esfera
+    comparten ese cuarto de círculo. En los raíles la sección es tangente a las caras (G1): la
+    dirección del arco en sus extremos tiende a la de la cara al afinar la resolución."""
+    from collections import Counter
+    from scadgui import fillets as f, geometry as geo
+    from scadgui.parser import parse
+    r, e = 5.0, 0.01
+    exact_area = (r + e) ** 2 - math.pi / 4 * r ** 2
+    exact_corner = (r + e) ** 3 - math.pi / 6 * r ** 3
+    assert abs(f.section_area(r, 2048, e) - exact_area) < 1e-4
+    assert abs(f.corner_volume(r, 2048, e) - exact_corner) < 1e-3
+    for fn in (4, 16, 64):
+        pts, faces = f.corner_mesh(r, fn, e)
+        edges = Counter((a, b) for face in faces for a, b in zip(face, face[1:] + face[:1]))
+        assert all(v == 1 and edges[(b, a)] == 1 for (a, b), v in edges.items())        # cerrada y orientada
+        assert f.corner_volume(r, fn, e) > 0
+        on_plane = pts[np.isclose(pts[:, 0], r) & (pts[:, 1] >= -1e-9) & (pts[:, 2] >= -1e-9)
+                       & (np.hypot(pts[:, 1] - r, pts[:, 2] - r) > r - 1e-6)]
+        rail = {tuple(np.round(p, 9)) for p in f.arc(r, fn)}
+        assert {tuple(np.round(p, 9)) for p in on_plane[:, 1:]} == rail, fn
+    for fn in (16, 256, 4096):
+        a = f.arc(r, fn)
+        start, end = a[1] - a[0], a[-1] - a[-2]
+        slope = max(abs(start[1] / start[0]), abs(end[0] / end[1]))
+        assert slope < 2 * math.pi / f.lib_fn(fn)                       # ángulo con la cara ~ medio paso
+    # La vista aproximada sale de las mismas construcciones
+    doc = parse("concave_fillet(r = 5, length = 30);\nconcave_corner(r = 5);\nconcave_wrap(r = 5);\n")
+    ghosts = geo.build_ghosts(doc)
+    vols = {doc.find(k).kind: abs(geo.signed_volume(t)) for k, t in ghosts.items()}
+    assert np.isclose(vols["concave_fillet"], f.section_area(r, 0, e) * 30)
+    assert np.isclose(vols["concave_corner"], f.corner_volume(r, 0, e))
+    assert vols["concave_wrap"] > 0
+
+
 def test_conico_en_la_vista_aproximada():
     from scadgui.parser import parse
     from scadgui import geometry as geo, gears
