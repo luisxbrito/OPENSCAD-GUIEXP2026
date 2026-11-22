@@ -30,6 +30,27 @@ except ImportError as exc:
 app = QApplication.instance() or QApplication(sys.argv)
 import scadgui.ui.mainwindow as mw  # noqa: E402
 
+
+def _keep_user_settings():
+    """Las pruebas usan los ajustes reales del programa y algunas los cambian (modo de vista, árbol
+    sobre el visor, datos del plano...). Se guardan al empezar y se dejan como estaban al terminar."""
+    import atexit
+    settings = QSettings("OpenSCAD-GUI-Mejorada", "app")
+    saved = {k: settings.value(k) for k in settings.allKeys()}
+
+    def restore():
+        now = QSettings("OpenSCAD-GUI-Mejorada", "app")
+        for k in now.allKeys():
+            if k not in saved:
+                now.remove(k)
+        for k, v in saved.items():
+            now.setValue(k, v)
+        now.sync()
+    atexit.register(restore)
+
+
+_keep_user_settings()
+
 LEFT, NONE = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 
 

@@ -290,6 +290,25 @@ def _vec(v, n=3, default=0.0, fill=None):
     return None
 
 
+LIB_FN = 16   # los módulos de la biblioteca usan $fn > 0 ? $fn : 16 en sus círculos y hélices
+
+
+def lib_fn(ctx: dict) -> int:
+    """Resolución que toma un módulo de la biblioteca: el $fn que le llega o, sin él, LIB_FN."""
+    fn = ctx.get("fn", 0) or 0
+    return max(int(fn), 3) if fn > 0 else LIB_FN
+
+
+def lib_ctx(ctx: dict) -> dict:
+    """Contexto para girar un perfil como un rotate_extrude($fn = $fn > 0 ? $fn : 16) de la biblioteca."""
+    return {**ctx, "fn": lib_fn(ctx)}
+
+
+def helix_slices(turn: float, ctx: dict, minimum: int = 4) -> int:
+    """Rebanadas de una extrusión con giro de la biblioteca: max(mín, ceil(|giro| · fn / 360))."""
+    return max(minimum, int(math.ceil(abs(turn) * lib_fn(ctx) / 360 - 1e-9)))
+
+
 def fragments(r: float, ctx: dict) -> int:
     """Misma fórmula que OpenSCAD (get_fragments_from_r)."""
     fn, fa, fs = ctx.get("fn", 0) or 0, ctx.get("fa", 12) or 12, ctx.get("fs", 2) or 2
@@ -795,7 +814,7 @@ def spur_gear(p) -> Optional[Tris]:
     return prism(poly, t, -t / 2 if p.get("center") is True else 0.0)
 
 
-def helical_gear(p) -> Optional[Tris]:
+def helical_gear(p, ctx=None) -> Optional[Tris]:
     """Engranaje helicoidal (vista aproximada: sin el agujero, que lo hace OpenSCAD)."""
     from . import gears
     mod, z = _num(p.get("mod", 1)), _num(p.get("teeth", 20))
@@ -808,7 +827,7 @@ def helical_gear(p) -> Optional[Tris]:
     if p.get("left_hand") is True:
         turn = -turn
     return twisted_prism(poly, t, -t / 2 if p.get("center") is True else 0.0, turn,
-                         max(8, int(math.ceil(abs(turn) / 2))))
+                         helix_slices(turn, ctx or {}))
 
 
 def _mirror_z(tris: Tris) -> Tris:
@@ -819,7 +838,7 @@ def _mirror_z(tris: Tris) -> Tris:
     return out[:, ::-1, :]
 
 
-def herringbone_gear(p) -> Optional[Tris]:
+def herringbone_gear(p, ctx=None) -> Optional[Tris]:
     """Engranaje espina de pescado (vista aproximada: sin el agujero, que lo hace OpenSCAD).
 
     Dos mitades helicoidales de mano contraria que se juntan en fase (el mismo perfil, sin
@@ -838,7 +857,7 @@ def herringbone_gear(p) -> Optional[Tris]:
     turn = gears.helix_twist(mod, int(z), ha, half_b)
     if p.get("left_hand") is True:
         turn = -turn
-    slices = max(8, int(math.ceil(abs(turn) / 2)))
+    slices = helix_slices(turn, ctx or {})
     # Una mitad sin girar en su propia base (z = 0) y girada "turn" en su otro extremo; la otra
     # mitad es la misma pero reflejada, así las dos coinciden en el plano central (ninguna hay
     # giro ahí) y se van cada una a su lado, de mano contraria.
@@ -909,7 +928,7 @@ def bevel_gear(p) -> Optional[Tris]:
     return prism(poly * k, outer_z - inner_z, inner_z, scale=1 / k)
 
 
-def pulley(p) -> Optional[Tris]:
+def pulley(p, ctx=None) -> Optional[Tris]:
     """Polea dentada (vista aproximada: sin el agujero, que lo hace OpenSCAD)."""
     from . import gears
     section = p.get("section", "XL")
@@ -927,7 +946,7 @@ def pulley(p) -> Optional[Tris]:
     z0 = -total / 2 if p.get("center") is True else 0.0
     parts = [prism(poly, w, z0 + bot)]
     if bot > 0 or top > 0:
-        n = max(32, zz * 2)
+        n = lib_fn(ctx or {})                  # fn_c del módulo
         a = np.linspace(0, 2 * math.pi, n, endpoint=False)
         ring = np.column_stack([np.cos(a), np.sin(a)]) * (d["outer_d"] / 2 + fh)
         if bot > 0:
@@ -970,7 +989,7 @@ def v_pulley(p, ctx) -> Optional[Tris]:
     if p.get("center") is True:
         prof = prof.copy()
         prof[:, 1] -= width / 2
-    return revolve(prof, ctx)
+    return revolve(prof, lib_ctx(ctx))
 
 
 def cam(p) -> Optional[Tris]:
@@ -999,7 +1018,7 @@ def pipe_flange(p, ctx) -> Optional[Tris]:
     prof = np.array(flanges.flange_profile(p), dtype=float)
     if p.get("center") is True:
         prof[:, 1] -= prof[:, 1].max() / 2
-    return revolve(prof, ctx)
+    return revolve(prof, lib_ctx(ctx))
 
 
 def camshaft_main_shaft(p, ctx) -> Optional[Tris]:
@@ -1007,7 +1026,7 @@ def camshaft_main_shaft(p, ctx) -> Optional[Tris]:
     length, d = _num(p.get("length", 250)), _num(p.get("d", 25))
     if None in (length, d) or length <= 0 or d <= 0:
         return None
-    return revolve(np.array([[0, 0], [d / 2, 0], [d / 2, length], [0, length]], dtype=float), ctx)
+    return revolve(np.array([[0, 0], [d / 2, 0], [d / 2, length], [0, length]], dtype=float), lib_ctx(ctx))
 
 
 def cam_lobe(p) -> Optional[Tris]:
@@ -1466,9 +1485,9 @@ def solid(node, ctx) -> dict:
     elif k == "spur_gear":
         mesh = spur_gear(p)
     elif k == "helical_gear":
-        mesh = helical_gear(p)
+        mesh = helical_gear(p, ctx)
     elif k == "herringbone_gear":
-        mesh = herringbone_gear(p)
+        mesh = herringbone_gear(p, ctx)
     elif k == "rack":
         mesh = rack(p)
     elif k == "bevel_gear":
@@ -1478,7 +1497,7 @@ def solid(node, ctx) -> dict:
     elif k == "worm_gear":
         mesh = worm_gear(p)
     elif k == "pulley":
-        mesh = pulley(p)
+        mesh = pulley(p, ctx)
     elif k == "v_pulley":
         mesh = v_pulley(p, ctx)
     elif k == "spline":

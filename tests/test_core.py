@@ -860,6 +860,36 @@ def test_plano_tecnico_encuadra_las_vistas_sin_pisar_rotulos_ni_cajetin():
     assert plan_sheet(((0, 0, 0), (40, 30, 20)), "A4", 1.0)[2]
 
 
+def test_versiones_antiguas_de_la_biblioteca_se_reconocen():
+    """Cada versión de un módulo de la biblioteca que llegó a git sigue reconociéndose al abrir un
+    archivo (si no, el módulo viejo se queda como código del usuario). Si se cambia un módulo, su
+    versión anterior va a PREVIOUS_VERSIONS. Sin git (copia sin historia) no se puede mirar."""
+    import shutil
+    import subprocess
+    import types
+    from scadgui import library
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    if not shutil.which("git") or not os.path.isdir(os.path.join(root, ".git")):
+        return
+    run = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True,   # noqa: E731
+                                    encoding="utf-8").stdout
+    missing = []
+    for commit in run("log", "--format=%h", "--", "scadgui/library.py").split():
+        src = run("show", f"{commit}:scadgui/library.py")
+        src = src.replace("from __future__ import annotations", "")
+        src = src.replace("from .library_old import", "from scadgui.library_old import")
+        src = src.replace("from .library_history import", "from scadgui.library_history import")
+        mod = types.ModuleType("lib_" + commit)
+        try:
+            exec(compile(src, "lib_" + commit, "exec"), mod.__dict__)
+        except Exception:                        # una versión muy vieja que ya no carga sola
+            continue
+        versions = list(getattr(mod, "LIBRARY", {}).items())
+        versions += [(n, c) for n, codes in getattr(mod, "PREVIOUS_VERSIONS", {}).items() for c in codes]
+        missing += [(n, commit) for n, c in versions if library._normalized(c) not in library._NORMALIZED]
+    assert not missing, sorted(set(missing))
+
+
 def test_tornilleria_medidas_y_metricas_validas():
     from scadgui import hardware as hw
     # solo se ofrecen las métricas que existen en cada norma, y una inexistente es un error

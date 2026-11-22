@@ -859,7 +859,9 @@ def test_espina_de_pescado_en_la_vista_aproximada():
         ring = pts[np.isclose(pts[:, 2], z0, atol=tol)]
         p = far(ring)
         return math.degrees(math.atan2(p[1], p[0]))
-    for d in (1.0, 4.0, 7.0):
+    slices = geo.helix_slices(gears.helix_twist(2, 18, 25, 8), {})       # planos de rebanada de cada mitad
+    for k in range(1, slices):
+        d = 8.0 * k / slices
         below, above = angle_at(-d), angle_at(d)
         assert abs(below - above) < 0.05, (d, below, above)          # simétrico respecto al centro
     # El giro de cada mitad por separado es el que calcula gears.helix_twist con el medio grueso.

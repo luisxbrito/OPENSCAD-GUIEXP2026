@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 
+from .library_history import RECOVERED
 from .library_old import SPANISH_COMMENTS
 
 CUBE_EDGE_KEYS = (
@@ -1042,6 +1043,9 @@ PREVIOUS_VERSIONS = {
 def _normalized(text: str) -> str:
     return " ".join(text.split())
 
+
+for _name, _code in RECOVERED:              # versiones que se cambiaron sin guardarse aquí
+    PREVIOUS_VERSIONS[_name] = tuple(PREVIOUS_VERSIONS.get(_name, ())) + (_code,)
 
 _NORMALIZED = {_normalized(code): name for name, code in LIBRARY.items()}
 _NORMALIZED.update({_normalized(code): name for name, codes in PREVIOUS_VERSIONS.items() for code in codes})

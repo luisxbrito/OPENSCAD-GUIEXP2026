@@ -175,6 +175,15 @@ CONTRIBUTING.md            guía en inglés para quien quiera modificar la aplic
 - **Gizmo:** el desplazamiento se mide desde el punto donde empezó el arrastre
   (`_drag_origin`), no desde el gizmo, que se mueve con la pieza; si no, la pieza oscila.
   Un clic sin arrastre no debe dejar un `translate` ni un paso de deshacer.
+- **Resolución de la biblioteca:** sin `$fn`, los módulos usan `$fn > 0 ? $fn : 16` en círculos,
+  revoluciones y taladros, y las extrusiones con giro `max(4, ceil(|giro| · fn / 360))` rebanadas. La
+  geometría de Python (vista aproximada, plano) lo imita con `geometry.lib_fn`, `lib_ctx` y
+  `helix_slices`: si se cambia un módulo, cambiar también su gemelo en `geometry.py` o los tests de
+  volumen de `test_openscad` fallan.
+- **Al cambiar un módulo de la biblioteca**, su versión anterior va a `PREVIOUS_VERSIONS` (si no, los
+  archivos guardados con ella dejan de reconocerse al abrirlos). `test_core` recorre la historia de git
+  y falla si alguna versión que llegó a un commit ya no se reconoce. Las que se perdieron hasta el
+  2026-11-22 están en `library_history.py`.
 - **Plano técnico:** `rotate([90,0,0])` deja el alzado boca abajo; el correcto es
   `rotate([-90,0,0])`. `use <...>` no puede ir dentro de un módulo.
 - **Variables:** un `Expr` se escribe con `.text`; `str(Expr)` producía `Expr('...')` en el archivo.
@@ -427,8 +436,9 @@ python tests/simulacion/sim_ventana_visor_imagen.py
     El cubo se dibuja en la vista aproximada con `geometry.annular_prism`, la primera malla con hueco.
     Las estrías rectas SAE (tablas 18-21) están en pulgadas y no se ofrecen.
 - Ranuras (diálogo de piezas normalizadas, `hardware.py`): solo existen como máscara de resta, sin
-  módulo propio: una corona hecha con `difference` de dos `cylinder`, cada uno con su `$fn` (`GROOVE_FN = 16`),
-  porque un Ø de ranura no puede depender del `$fn` global descontrolado. Las máscaras arrancan en z = 0 y hay que
+  módulo propio: una corona hecha con `difference` de dos `cylinder`, cada uno con su `$fn` (`GROOVE_FN = 96`),
+  porque un Ø de ranura no puede depender del `$fn` global descontrolado. No bajarlo con el resto: con
+  16 lados el fondo de la ranura de un anillo de Ø100 queda ~0.9 mm facetado, casi la mitad de su profundidad. Las máscaras arrancan en z = 0 y hay que
   colocarlas a lo largo del eje; con una pieza seleccionada se restan de ella.
   - Anillos de retención: series métricas 3AM1 (eje) y 3BM1 (agujero) de ANSI B27.7-1977, Machinery's
     Handbook 27, tablas 1 y 2, pp. 1685-1686, extraídas con un script del texto del PDF. Manda G (Ø de

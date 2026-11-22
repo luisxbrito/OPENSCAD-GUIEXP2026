@@ -16,7 +16,8 @@ QSettings.store.clear()
 w = MainWindow("")
 # la aplicación arranca en blanco; estas pruebas abren el ejemplo de la placa
 assert w.doc.children == [] and w.path == "" and not w.modified
-assert w.code.text.toPlainText().strip() == "// Generado con OpenSCAD GUI Mejorada", w.code.text.toPlainText()
+# un documento nuevo lleva el $fn por defecto de Preferencias (16)
+assert w.code.text.toPlainText().split() == ["//", "Generado", "con", "OpenSCAD", "GUI", "Mejorada", "$fn", "=", "16;"], w.code.text.toPlainText()
 w.open_example(mw.EXAMPLE_PLACA)
 assert w.gl and isinstance(w.viewer, Viewer3D), w._gl_error
 v = w.viewer

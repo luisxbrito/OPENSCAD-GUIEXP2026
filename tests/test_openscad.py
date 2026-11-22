@@ -244,7 +244,7 @@ def test_polea_dentada_volumen_y_agujero():
         mine = abs(signed_volume(geometry.pulley(pu.params)))
         assert abs(volume_of(generate(doc).text) - mine) < 1, (section, teeth)
         doc.set_param(pu.id, "bore", bore)
-        n = max(32, teeth * 2)                        # el mismo $fn que pone el módulo
+        n = geometry.LIB_FN                           # sin $fn, el módulo pone 16 (fn_c)
         hole = n * 0.5 * (bore / 2) ** 2 * math.sin(2 * math.pi / n) * width
         assert abs(volume_of(generate(doc).text) - (mine - hole)) < 1, (section, teeth, bore)
 
@@ -435,7 +435,7 @@ def test_polea_trapecial_volumen_y_agujero():
         doc.set_param(pu.id, "bore", bore)
         from scadgui import gears
         width = gears.v_pulley_dims(section, datum_d, grooves)["face_width"]
-        n = geometry.fragments(bore / 2, ctx)          # $fn=0 -> fórmula de fragments con $fa/$fs
+        n = geometry.lib_fn(ctx)                       # shaft_bore: $fn > 0 ? $fn : 16
         hole = n * 0.5 * (bore / 2) ** 2 * math.sin(2 * math.pi / n) * width
         assert abs(volume_of(generate(doc).text) - (mine - hole)) < tol, (section, datum_d, grooves, bore)
 
@@ -469,7 +469,7 @@ def test_bridas_volumen_en_los_dos_motores():
         module = module or code[code.index("module pipe_flange("):]
         p = node.params
         mine = abs(signed_volume(geometry.pipe_flange(p, ctx)))
-        n = geometry.fragments(p["hole"] / 2, ctx)
+        n = geometry.lib_fn(ctx)                         # los agujeros: $fn > 0 ? $fn : 16
         holes = p["bolts"] * n * 0.5 * (p["hole"] / 2) ** 2 * math.sin(2 * math.pi / n) * p["thickness"]
         for extra in ENGINES:
             folder = tempfile.mkdtemp()
@@ -554,10 +554,12 @@ def test_arbol_de_levas_completo_se_renderiza():
         n.params["profile"] = profile
         n.params["nose_r"] = 5
     got = volume_of(generate(doc).text)
-    shaft = math.pi * 12.5 ** 2 * 220
+    n = 16                                          # sin $fn, el eje del módulo sale con 16 lados
+    disc = n / 2 * 12.5 ** 2 * math.sin(2 * math.pi / n)
+    shaft = disc * 220
     lobes = sum(abs(_area(gears.lobe_polygon(15, 8, 110, 20, 110, "cicloidal", 0, 1, n.params["profile"], 5))) * 12
                 for n in doc.children[0].children[1:])
-    inside = 8 * math.pi * 12.5 ** 2 * 12
+    inside = 8 * disc * 12
     assert abs(got - (shaft + lobes - inside)) < 0.01 * shaft, (got, shaft + lobes - inside)
 
 
