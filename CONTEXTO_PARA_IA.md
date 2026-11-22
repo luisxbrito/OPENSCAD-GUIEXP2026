@@ -168,7 +168,11 @@ CONTRIBUTING.md            guía en inglés para quien quiera modificar la aplic
     `overlap` (0,01 mm) en el material de apoyo: así la unión nunca junta caras coplanarias.
     Probado sin avisos con CGAL 2021, CGAL 2026 y Manifold. El retranqueo (r en cada tramo que
     llega a una esquina de bola) lo calcula `plan_fillets`; un tercer cubo que tapa parte de una
-    arista la recorta (`_exposed`).
+    arista la recorta (`_exposed`). Con cubos `cube_edges` (`Box.treat`): una esquina vertical
+    redondeada con rv acorta rv los tramos que llegan y la vuelta se centra en el eje del redondeo
+    (`inner = rv`; su sección arranca en el eje, así lo de dentro queda en el material del
+    redondeo y no hay caras curvas que coincidan); un borde de apoyo tratado resta su radio del
+    sitio; una arista de contacto tratada o una esquina achaflanada se rechazan con un aviso.
 15. **Comprobar el `.scad` con OpenSCAD real** (`tests/test_openscad.py`) cuando se toque
     `library.py` o la forma del código generado; hay que probar CGAL y Manifold.
 16. **Cada cambio se guarda en git** (repositorio en esta carpeta). Un commit por cambio

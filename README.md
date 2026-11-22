@@ -48,7 +48,9 @@ OpenSCAD code that you can read, edit by hand and open in regular OpenSCAD.
   octant, each fillet set back by the radius, and around the outside corner of a boss the fillet
   turns 90°. The pieces are normal modules (`concave_fillet`, `concave_corner`, `concave_wrap`) in a
   group, each in its own `multmatrix`, so they can be edited or deleted. Cubes must be inside
-  unions, groups or translations (no rotations).
+  unions, groups or translations (no rotations). Cubes whose edges are already rounded work too: the
+  fillet turns around a rounded corner and gets shorter by its radius. An edge resting on the other
+  cube that is already rounded or chamfered, or a chamfered corner, is reported instead.
 - **Arrays**: linear, polar and grid, written as plain `for` loops and recognised again on reopening.
 - Boolean helper that shows which solid is the base of a `difference` and which are subtracted.
 - Global variables panel, and *convert selection to a parametric module*.

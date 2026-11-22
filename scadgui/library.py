@@ -766,17 +766,18 @@ CONCAVE_CORNER = '''module concave_corner(r = 2, overlap = 0.01) {
     concat([m + 3, m + 6], edge_z, [m + 5])]), convexity = 4);
 }'''
 
-CONCAVE_WRAP = '''module concave_wrap(r = 2, overlap = 0.01) {
+CONCAVE_WRAP = '''module concave_wrap(r = 2, overlap = 0.01, inner = 0) {
   // Concave fillet turning 90 degrees around a convex edge (written by OpenSCAD GUI Mejorada):
   // the edge is the Z axis, the support floor is z = 0 (material below) and the fillet goes round
-  // the quadrant x >= 0, y >= 0. It sweeps the concave_fillet section (u = distance from the edge,
-  // v = height) around the edge: a torus patch tangent (G1) to the two straight fillets that end
-  // at its sides.
+  // the quadrant x >= 0, y >= 0. It sweeps the concave_fillet section (u = distance from the axis,
+  // v = height) around the axis: a torus patch tangent (G1) to the two straight fillets that end
+  // at its sides. If the corner of the part is rounded with radius "inner", the axis is the axis
+  // of that rounding and the fillet starts at u = inner; from 0 to inner it stays inside the part.
   n = max(1, ceil(($fn > 0 ? $fn : 16) / 4));
   e = max(overlap, 0.001);
-  arc = [for (i = [0 : n]) let(t = 90 * i / n) [r - r * sin(t), r - r * cos(t)]];
+  arc = [for (i = [0 : n]) let(t = 90 * i / n) [inner + r - r * sin(t), r - r * cos(t)]];
   rotate_extrude(angle = 90, convexity = 4, $fn = ($fn > 0 ? $fn : 16))
-    polygon(concat([[0, -e], [r, -e]], arc, [[0, r]]));
+    polygon(concat([[0, -e], [inner + r, -e]], arc, [[0, r]]));
 }'''
 
 LIBRARY = {"cube_edges": CUBE_EDGES, "concave_fillet": CONCAVE_FILLET, "concave_corner": CONCAVE_CORNER,
@@ -792,6 +793,8 @@ LIBRARY = {"cube_edges": CUBE_EDGES, "concave_fillet": CONCAVE_FILLET, "concave_
 # reconocen como nuestras y se sustituyen por la versión actual (no se conservan como código
 # del usuario). No borrar: los archivos viejos dejarían de actualizarse.
 PREVIOUS_VERSIONS = {
+    # 2026-11-22: concave_wrap sin el parámetro inner (esquina redondeada).
+    "concave_wrap": ('module concave_wrap(r = 2, overlap = 0.01) {\n  // Concave fillet turning 90 degrees around a convex edge (written by OpenSCAD GUI Mejorada):\n  // the edge is the Z axis, the support floor is z = 0 (material below) and the fillet goes round\n  // the quadrant x >= 0, y >= 0. It sweeps the concave_fillet section (u = distance from the edge,\n  // v = height) around the edge: a torus patch tangent (G1) to the two straight fillets that end\n  // at its sides.\n  n = max(1, ceil(($fn > 0 ? $fn : 16) / 4));\n  e = max(overlap, 0.001);\n  arc = [for (i = [0 : n]) let(t = 90 * i / n) [r - r * sin(t), r - r * cos(t)]];\n  rotate_extrude(angle = 90, convexity = 4, $fn = ($fn > 0 ? $fn : 16))\n    polygon(concat([[0, -e], [r, -e]], arc, [[0, r]]));\n}',),
     # 2026-11-03: fase 1 del árbol de levas, solo con el perfil por ley (sin profile ni nose_r).
     "cam_lobe": ('''module cam_lobe(base_r = 15, lift = 8, width = 12, rise_angle = 110, dwell_angle = 20, fall_angle = 110,
                 motion = "cicloidal", angle = 0, position = 20, step = 1) {

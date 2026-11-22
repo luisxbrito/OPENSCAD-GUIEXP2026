@@ -234,9 +234,11 @@ _add(Spec("concave_corner", "Esquina de filetes cóncavos", "edges", False, (
 _add(Spec("concave_wrap", "Vuelta de filete cóncavo", "edges", False, (
     Param("r", "num", 2, label="Radio", minimum=0.01, step=0.5),
     Param("overlap", "num", 0.01, optional=True, label="Entrada en el apoyo", minimum=0.001, step=0.01),
+    Param("inner", "num", 0, optional=True, label="Radio de la esquina", minimum=0, step=0.5),
     FN,
 ), keyword="module", hint="El filete cóncavo dando la vuelta de 90° alrededor de una esquina convexa "
-   "(el eje Z), apoyado en z = 0."))
+   "(el eje Z), apoyado en z = 0. Si la esquina está redondeada, el eje es el del redondeo y "
+   "«Radio de la esquina» es su radio."))
 _add(Spec("cube_edges", "Cubo con aristas", "edges", False, (
     Param("size", "vec3", [10, 10, 10], label="Tamaño"),
     Param("center", "bool", False, label="Centrado"),

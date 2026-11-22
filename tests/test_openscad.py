@@ -835,6 +835,40 @@ def test_filetes_concavos_en_openscad():
         got = abs(signed_volume(load_stl(out)))
         assert abs(got - want) < max(0.05, want * 1e-6), (extra, got, want)
 
+
+def test_filetes_concavos_con_esquinas_redondeadas_en_openscad():
+    """Con el resalte ya redondeado (esquinas verticales y aristas de arriba) y la base con los
+    bordes redondeados, los filetes salen sin avisos en CGAL y Manifold, y añaden justo los cuatro
+    tramos acortados y las cuatro vueltas alrededor de los redondeos (lo que cae en el hueco)."""
+    import numpy as np
+    from scadgui import fillets as f
+    from scadgui.edges import concave_fillet_group, finish_edges
+    from scadgui.geometry import revolve, lib_ctx
+    fn, r, rv, e = 32, 3.0, 2.0, f.OVERLAP
+    doc = parse(f"$fn = {fn};\nunion() {{\n  cube([60, 40, 10]);\n  translate([20, 10, 10]) cube([20, 20, 20]);\n}}\n")
+    base, boss = doc.children[0].children[0], doc.children[0].children[1].children[0]
+    finish_edges(doc, [(boss.id, k) for k in ("x0y0", "x0y1", "x1y0", "x1y1", "x0z1", "x1z1", "y0z1", "y1z1")],
+                 "round", rv)
+    finish_edges(doc, [(base.id, k) for k in ("x0z1", "x1z1", "y0z1", "y1z1")], "round", 1.5)
+    plain = generate(doc).text
+    target, group = concave_fillet_group(doc, [base.id, boss.id], r)
+    target.append(group)
+    strip = f.section_area(r, fn, e) - (r + e) * e - e * r
+    exposed = np.vstack([f.arc(r, fn) + [rv, 0.0], [[rv, 0.0]]])
+    want = 4 * 16 * strip + 4 * abs(signed_volume(revolve(exposed, lib_ctx({"fn": fn}), 90.0)))
+    for extra in _engines():
+        got = []
+        for code in (plain, generate(doc).text):
+            folder = tempfile.mkdtemp()
+            src, out = os.path.join(folder, "m.scad"), os.path.join(folder, "m.stl")
+            with open(src, "w", encoding="utf-8") as fh:
+                fh.write(code)
+            run = subprocess.run([EXE, *extra, "-o", out, src], capture_output=True, text=True, timeout=600)
+            log = run.stdout + run.stderr
+            assert run.returncode == 0 and "WARNING" not in log and "ERROR" not in log, log[-800:]
+            got.append(abs(signed_volume(load_stl(out))))
+        assert abs((got[1] - got[0]) - want) < 0.05, (extra, got[1] - got[0], want)
+
 if __name__ == "__main__":
     if not EXE:
         print("OpenSCAD no encontrado: se omiten estas pruebas (define OPENSCAD para indicar dónde está)")

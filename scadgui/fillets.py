@@ -60,10 +60,12 @@ def section(r: float, fn, overlap: float = OVERLAP) -> np.ndarray:
     return np.vstack([[[-e, -e], [r, -e]], arc(r, fn), [[-e, r]]])
 
 
-def wrap_section(r: float, fn, overlap: float = OVERLAP) -> np.ndarray:
-    """Sección de la vuelta (radio u desde la arista, altura v): no puede cruzar el eje."""
+def wrap_section(r: float, fn, overlap: float = OVERLAP, inner: float = 0.0) -> np.ndarray:
+    """Sección de la vuelta (radio u desde el eje, altura v). Con inner > 0 la esquina de la pieza
+    está redondeada con ese radio: el filete empieza en u = inner, y lo de dentro (de 0 a inner)
+    queda metido en el redondeo, que es material: no hay caras curvas que coincidan."""
     e = max(float(overlap), 1e-3)
-    return np.vstack([[[0.0, -e], [r, -e]], arc(r, fn), [[0.0, r]]])
+    return np.vstack([[[0.0, -e], [inner + r, -e]], arc(r, fn) + [inner, 0.0], [[0.0, r]]])
 
 
 def section_area(r: float, fn, overlap: float = OVERLAP) -> float:
@@ -156,10 +158,37 @@ def corner_volume(r: float, fn, overlap: float = OVERLAP) -> float:
 
 @dataclass
 class Box:
-    """Cubo alineado con los ejes: id del nodo y sus esquinas en el mundo."""
+    """Cubo alineado con los ejes: id del nodo, sus esquinas en el mundo y sus aristas tratadas
+    (las de un cube_edges): clave como en CUBE_EDGE_KEYS -> ("round" | "chamfer", radio efectivo)."""
     node_id: int
     lo: np.ndarray
     hi: np.ndarray
+    treat: dict = field(default_factory=dict)
+
+
+AXIS_NAMES = "xyz"
+
+
+def edge_key(box: Box, point, axis: int, tol: float = 1e-6):
+    """Clave de la arista del cubo paralela a ``axis`` que pasa por ``point`` ("x1y0"…), o None si
+    por ahí no pasa ninguna arista del cubo."""
+    letters = []
+    for k in range(3):
+        if k == axis:
+            continue
+        if abs(point[k] - box.lo[k]) <= tol:
+            letters.append(f"{AXIS_NAMES[k]}0")
+        elif abs(point[k] - box.hi[k]) <= tol:
+            letters.append(f"{AXIS_NAMES[k]}1")
+        else:
+            return None
+    return "".join(letters)
+
+
+def treatment(box: Box, point, axis: int):
+    """(modo, radio) de la arista del cubo por ese punto y en esa dirección, o None si está viva."""
+    key = edge_key(box, point, axis)
+    return box.treat.get(key) if key else None
 
 
 @dataclass
@@ -172,6 +201,8 @@ class ConcaveEdge:
     n_floor: np.ndarray
     floor_room: float = math.inf   # cuánto sigue la cara de apoyo más allá de la arista
     wall_room: float = math.inf    # cuánto sube la cara lateral desde la arista
+    wall: "Box" = None             # el cubo de la cara lateral
+    floor: "Box" = None            # el cubo de la cara de apoyo
     setback: list = field(default_factory=lambda: [0.0, 0.0])
 
     @property
@@ -230,14 +261,23 @@ def concave_edges(boxes: list, tol: float = 1e-9) -> list:
                             else:
                                 continue
                             floor_room = (floor.hi[side_axis] - pos) if s > 0 else (pos - floor.lo[side_axis])
-                            del wall
                             a = np.zeros(3)
                             a[axis] = plane
                             a[side_axis] = pos
                             a[run_axis] = lo[run_axis]
                             b = a.copy()
                             b[run_axis] = hi[run_axis]
-                            out.append(ConcaveEdge(a, b, n_wall, n_floor, float(floor_room), float(wall_room)))
+                            # La arista de la pieza que se apoya tiene que ser viva: redondeada o
+                            # achaflanada no forma un rincón de 90° con la cara de apoyo.
+                            if treatment(wall, (a + b) / 2, run_axis):
+                                raise ValueError("contact")
+                            # Un borde tratado de la cara de apoyo le quita sitio al filete.
+                            border = (a + b) / 2 + n_wall * floor_room
+                            edge = treatment(floor, border, run_axis)
+                            if edge:
+                                floor_room -= edge[1]
+                            out.append(ConcaveEdge(a, b, n_wall, n_floor, float(floor_room), float(wall_room),
+                                                   wall, floor))
     return [piece for e in out for piece in _exposed(e, boxes, tol)]
 
 
@@ -264,7 +304,7 @@ def _exposed(e: ConcaveEdge, boxes: list, tol: float) -> list:
     for lo_t, hi_t in sorted(covered) + [(1.0, 1.0)]:
         if lo_t - t > tol / length:
             pieces.append(ConcaveEdge(e.a + d * t, e.a + d * lo_t, e.n_wall, e.n_floor, e.floor_room,
-                                      e.wall_room))
+                                      e.wall_room, e.wall, e.floor))
         t = max(t, hi_t)
     return pieces
 
@@ -297,6 +337,17 @@ def plan_fillets(edges: list, r: float, tol: float = 1e-6) -> list:
     tramo no da para sus retranqueos."""
     if any(r > e.floor_room + tol or r > e.wall_room + tol for e in edges):
         raise ValueError("room")
+    # Esquina de la pieza que sobresale en cada extremo: si su arista (la que sube desde el apoyo)
+    # está redondeada con radio rv, el tramo se acorta rv y la vuelta gira alrededor de ese
+    # redondeo; si está achaflanada, el filete no tiene por dónde dar la vuelta.
+    corner_r = {}
+    for ei, e in enumerate(edges):
+        for which, point in ((0, e.a), (1, e.b)):
+            t = treatment(e.wall, point, int(np.argmax(np.abs(e.n_floor)))) if e.wall is not None else None
+            if t and t[0] == "chamfer":
+                raise ValueError("chamfer_corner")
+            corner_r[(ei, which)] = t[1] if t else 0.0
+            e.setback[which] += corner_r[(ei, which)]
     pieces = []
     ends = []
     for ei, e in enumerate(edges):
@@ -313,6 +364,7 @@ def plan_fillets(edges: list, r: float, tol: float = 1e-6) -> list:
     for g in groups:
         point = g[0][2]
         members = [(edges[ei], which) for ei, which, _ in g]
+        rv = max(corner_r[(ei, which)] for ei, which, _ in g)
         dirs = [e.direction if which == 0 else -e.direction for e, which in members]  # hacia fuera del punto
         if len(members) == 3 and abs(np.linalg.det(np.array(dirs))) > 1 - 1e-6:
             # Rincón: la bola toca las tres caras. Los ejes de la esquina son las direcciones de
@@ -336,7 +388,10 @@ def plan_fillets(edges: list, r: float, tol: float = 1e-6) -> list:
                 x, y = e1.n_wall, e2.n_wall
                 if np.dot(np.cross(x, y), up) < 0:
                     x, y = y, x
-                pieces.append(Piece("concave_wrap", _frame(x, y, up, point), {"r": r}))
+                # Con la esquina redondeada, el eje de la vuelta es el del redondeo (dentro de la pieza).
+                axis_point = point - rv * (e1.n_wall + e2.n_wall)
+                params = {"r": r, "inner": rv} if rv > 0 else {"r": r}
+                pieces.append(Piece("concave_wrap", _frame(x, y, up, axis_point), params))
     for e in edges:
         length = e.length - sum(e.setback)
         if length <= tol:

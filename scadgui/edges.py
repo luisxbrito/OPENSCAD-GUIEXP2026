@@ -157,7 +157,23 @@ def _cube_box(node: Node, offset: np.ndarray):
         raise ValueError(tr("El tamaño de este cubo depende de una expresión: no se puede buscar sus aristas."))
     s = np.array(size, dtype=float)
     lo = -s / 2 if node.params.get("center") is True else np.zeros(3)
-    return fillets.Box(node.id, offset + lo, offset + lo + s)
+    return fillets.Box(node.id, offset + lo, offset + lo + s, _treated_edges(node, s))
+
+
+def _treated_edges(node: Node, size: np.ndarray) -> dict:
+    """Aristas redondeadas o achaflanadas de un cube_edges, con el radio que de verdad usa el
+    módulo (no pasa de casi la mitad del lado más corto)."""
+    if node.kind != "cube_edges":
+        return {}
+    p = node.params
+    keys, rounding, chamfer = p.get("edges", []), p.get("rounding", 0), p.get("chamfer", 0)
+    if not isinstance(keys, list) or not all(_literal(v) for v in (rounding, chamfer)):
+        raise ValueError(tr("Las aristas de este cubo dependen de una expresión: no se pueden tener en cuenta."))
+    mode, value = ("chamfer", chamfer) if chamfer > 0 else ("round", rounding)
+    value = min(float(value), float(size.min()) / 2 * 0.9999)
+    if value <= 0:
+        return {}
+    return {k: (mode, value) for k in keys}
 
 
 def concave_fillet_group(doc: Document, ids, r: float):
@@ -170,8 +186,9 @@ def concave_fillet_group(doc: Document, ids, r: float):
     if not r > 0:
         raise ValueError(tr("El radio o la distancia tiene que ser mayor que 0."))
     nodes = [doc.find(i) for i in dict.fromkeys(ids)]
-    if len(nodes) < 2 or any(not isinstance(n, Node) or n.kind != "cube" for n in nodes):
+    if len(nodes) < 2 or any(not isinstance(n, Node) or n.kind not in ("cube", "cube_edges") for n in nodes):
         raise ValueError(tr("Selecciona dos o más cubos (cube) que se toquen cara con cara."))
+    # Un cubo con aristas tratadas sirve igual: se tienen en cuenta sus redondeos.
     chains = [_ancestry(doc, n.id) for n in nodes]
     for chain in chains:
         if any(a.kind not in ADDITIVE for a in chain):
@@ -191,12 +208,19 @@ def concave_fillet_group(doc: Document, ids, r: float):
                     raise ValueError(tr("Una traslación depende de una expresión: no se puede saber dónde está el cubo."))
                 offset = offset + np.array(v, dtype=float)
         boxes.append(_cube_box(node, offset))
-    edges = fillets.concave_edges(boxes)
+    try:
+        edges = fillets.concave_edges(boxes)
+    except ValueError:                                  # "contact": arista de apoyo tratada
+        raise ValueError(tr("Una arista que se apoya en el otro cubo ya está redondeada o achaflanada: ahí no "
+                            "hay rincón que redondear. Quítale ese tratamiento o elige otros cubos.")) from None
     if not edges:
         raise ValueError(tr("Los cubos seleccionados no se tocan cara con cara: no hay aristas interiores que redondear."))
     try:
         pieces = fillets.plan_fillets(edges, float(r))
     except ValueError as exc:
+        if str(exc) == "chamfer_corner":
+            raise ValueError(tr("Una esquina de la pieza que sobresale está achaflanada: el filete no puede dar "
+                                "la vuelta a un chaflán. Redondéala o déjala viva.")) from None
         if str(exc) == "room":
             raise ValueError(tr("El radio no cabe: alguna cara de apoyo es más corta que el radio.")) from None
         raise ValueError(tr("El radio no cabe: alguna arista es más corta que lo que se come la esquina.")) from None

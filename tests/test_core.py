@@ -959,6 +959,44 @@ def test_filetes_concavos_avisan_de_lo_que_no_se_puede():
         assert generate(doc).text == before
 
 
+def test_filetes_concavos_con_cubos_ya_redondeados():
+    """Un resalte con las esquinas verticales redondeadas (cube_edges): cada tramo se acorta el radio
+    de la esquina en sus dos extremos y la vuelta gira alrededor del eje del redondeo. Un borde de
+    apoyo redondeado le quita sitio al filete. Una arista que se apoya ya tratada, o una esquina
+    achaflanada, avisan."""
+    import numpy as np
+    from scadgui.edges import finish_edges
+    code = "union() {\n  cube([60, 40, 10]);\n  translate([20, 10, 10]) cube([20, 20, 20]);\n}\n"
+    doc, _, group_of = _fillet_doc(code)
+    base, boss = doc.children[0].children[0], doc.children[0].children[1].children[0]
+    finish_edges(doc, [(boss.id, k) for k in ("x0y0", "x0y1", "x1y0", "x1y1", "x0z1", "y1z1")], "round", 2)
+    finish_edges(doc, [(base.id, k) for k in ("x0z1", "y0z1")], "round", 1.5)
+    assert boss.kind == base.kind == "cube_edges"
+    target, group = group_of(doc, [base.id, boss.id], 3)
+    strips = [c for c in group.children if c.children[0].kind == "concave_fillet"]
+    wraps = [c for c in group.children if c.children[0].kind == "concave_wrap"]
+    assert [s.children[0].params["length"] for s in strips] == [16] * 4
+    assert all(w.children[0].params["inner"] == 2 for w in wraps) and len(wraps) == 4
+    axes = sorted(tuple(np.array(w.params["m"])[:3, 3]) for w in wraps)
+    assert axes == [(22, 12, 10), (22, 28, 10), (38, 12, 10), (38, 28, 10)]       # ejes de los redondeos
+    try:
+        group_of(doc, [base.id, boss.id], 18.6)                    # la base sigue 20 más allá, menos 1.5
+    except ValueError as exc:
+        assert "cara de apoyo" in str(exc)
+    else:
+        raise AssertionError("el borde redondeado de la base le quita sitio al filete")
+    for keys, mode, why in ((("y0z0",), "round", "ya está redondeada"), (("x1y1",), "chamfer", "achaflanada")):
+        doc, _, group_of = _fillet_doc(code)
+        base, boss = doc.children[0].children[0], doc.children[0].children[1].children[0]
+        finish_edges(doc, [(boss.id, k) for k in keys], mode, 2)
+        try:
+            group_of(doc, [base.id, boss.id], 3)
+        except ValueError as exc:
+            assert why in str(exc), str(exc)
+        else:
+            raise AssertionError(keys)
+
+
 def test_tornilleria_medidas_y_metricas_validas():
     from scadgui import hardware as hw
     # solo se ofrecen las métricas que existen en cada norma, y una inexistente es un error

@@ -1048,9 +1048,10 @@ def concave_wrap(p, ctx) -> Optional[Tris]:
     from . import fillets
     r = _num(p.get("r", 2))
     e = _num(p.get("overlap", fillets.OVERLAP), fillets.OVERLAP)
-    if None in (r, e) or r <= 0:
+    inner = _num(p.get("inner", 0), 0.0)
+    if None in (r, e, inner) or r <= 0 or inner < 0:
         return None
-    return revolve(fillets.wrap_section(r, ctx.get("fn", 0), e), lib_ctx(ctx), 90.0)
+    return revolve(fillets.wrap_section(r, ctx.get("fn", 0), e, inner), lib_ctx(ctx), 90.0)
 
 
 def camshaft_main_shaft(p, ctx) -> Optional[Tris]:
