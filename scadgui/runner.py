@@ -117,6 +117,7 @@ class OpenScadRunner(QObject):
         self._job = None
         self._counter = 0
         self._backend_ok = True
+        self._enable_ok = True    # admite --enable=... (las versiones nuevas ya no tienen funciones experimentales)
         self._pending = None  # vista pedida mientras se exportaba
 
     # ----- utilidades
@@ -134,7 +135,7 @@ class OpenScadRunner(QObject):
         return path
 
     def _common(self) -> list[str]:
-        args = list(self.extra_args)
+        args = [a for a in self.extra_args if self._enable_ok or not a.startswith("--enable=")]
         if self.backend and self._backend_ok:
             args.append(f"--backend={self.backend}")
         return args
@@ -253,6 +254,16 @@ class OpenScadRunner(QObject):
             args = [a for a in self._args if not a.startswith("--backend=")]
             self._start(job, args, self._description)
             return
+        if exit_code != 0 and self._enable_ok and "--enable" in output and "unrecogni" in output \
+                and any(a.startswith("--enable=") for a in self._args):
+            # versión de OpenSCAD sin funciones experimentales (2026 en adelante): sin la opción
+            # contesta con la ayuda y falla en todos los modelos. Se repite sin ella y se recuerda.
+            self._enable_ok = False
+            self.log.emit(tr("Esta versión de OpenSCAD no admite --enable (funciones experimentales); se "
+                             "calcula sin ellas. roof() solo funciona si tu versión lo trae de serie."))
+            args = [a for a in self._args if not a.startswith("--enable=")]
+            self._start(job, args, self._description)
+            return
         self._remove_source(src)
         if self._pending is not None and kind == "export":
             pending, self._pending = self._pending, None
@@ -281,8 +292,28 @@ class OpenScadRunner(QObject):
             self.exportDone.emit(out, ok)
 
     def check_backend_support(self, version_text: str) -> None:
-        """Las versiones estables antiguas (2021.01) no conocen --backend ni --enable."""
+        """Las versiones estables antiguas (2021.01) no conocen --backend. --enable (funciones
+        experimentales como roof()) solo lo traen las versiones de desarrollo: con las demás OpenSCAD
+        contesta con la ayuda y falla en todos los modelos, así que se mira en su --help. Si no se
+        puede saber, el primer cálculo que falle por eso lo detecta y se repite sin la opción."""
         self._backend_ok = not version_text.startswith("2021")
+        help_text = self._help_text()
+        self._enable_ok = "--enable" in help_text if help_text else True
+
+    @property
+    def enable_supported(self) -> bool:
+        return self._enable_ok
+
+    def _help_text(self) -> str:
+        if not self.exe:
+            return ""
+        proc = QProcess()
+        proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        proc.start(self.exe, ["--help"])
+        if not proc.waitForFinished(8000):
+            proc.kill()
+            return ""
+        return proc.readAllStandardOutput().data().decode("utf-8", errors="replace")
 
     def version(self) -> str:
         if not self.exe:

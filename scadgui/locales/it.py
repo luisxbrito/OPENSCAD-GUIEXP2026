@@ -1210,6 +1210,8 @@ STRINGS: dict[str, str] = {
     'Aluminio 6061': 'Alluminio 6061',
     'Latón': 'Ottone',
     'Bronce': 'Bronzo',
+    'Esta versión de OpenSCAD no admite --enable (funciones experimentales); se calcula sin ellas. roof() solo funciona si tu versión lo trae de serie.': 'Questa versione di OpenSCAD non supporta --enable (funzioni sperimentali); si calcola senza. roof() funziona solo se la tua versione lo include.',
+    'Este OpenSCAD no tiene funciones experimentales (--enable): la opción de roof() de Preferencias no tiene efecto y se calcula sin ella.': "Questo OpenSCAD non ha funzioni sperimentali (--enable): l'opzione roof() delle Preferenze non ha effetto e si calcola senza.",
     'triángulos': 'triangoli',
     'Tuerca Autoblocante (DIN 985)': 'Dado autobloccante (DIN 985)',
     'Tuerca hexagonal autoblocante {size} DIN 985': 'Dado esagonale autobloccante {size} DIN 985',

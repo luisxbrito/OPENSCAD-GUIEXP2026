@@ -752,6 +752,42 @@ def test_plano_con_lineas_ocultas_de_un_taladro():
     ring = [p for line in vis for p in line if math.hypot(p[0] - 30, p[1] - 25) < 8.5]
     assert ring and all(abs(math.hypot(p[0] - 30, p[1] - 25) - 8) < 0.1 for p in ring) and hid == []
 
+
+def test_openscad_sin_enable_no_rompe_la_vista():
+    """Con roof() activado en Preferencias se pasa --enable=roof, pero solo las versiones de desarrollo
+    lo admiten: las estables contestan con la ayuda y fallan con cualquier modelo. El runner lo mira
+    en --help y, si aun así le llega la opción a un OpenSCAD que no la tiene, repite sin ella."""
+    import time
+    from PySide6.QtCore import QCoreApplication
+    from scadgui.runner import OpenScadRunner
+    app = QCoreApplication.instance() or QCoreApplication([])
+    runner = OpenScadRunner()
+    runner.exe = EXE
+    runner.check_backend_support(runner.version())
+    supported = runner.enable_supported
+    help_text = subprocess.run([EXE, "--help"], capture_output=True, text=True).stdout + \
+        subprocess.run([EXE, "--help"], capture_output=True, text=True).stderr
+    assert supported == ("--enable" in help_text)
+    for forced in (False, True):
+        if forced:
+            runner._enable_ok = True                 # como si no se hubiera podido mirar en --help
+        got, logs = [], []
+        runner.meshReady.connect(lambda path, s: got.append(path))
+        runner.failed.connect(lambda msg: got.append(None))
+        runner.log.connect(logs.append)
+        runner.extra_args = ["--enable=roof"]
+        runner.export_mesh("cube(10);", "")
+        end = time.monotonic() + 120
+        while not got and time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.02)
+        runner.meshReady.disconnect()
+        runner.failed.disconnect()
+        runner.log.disconnect()
+        assert got and got[0] and os.path.getsize(got[0]) > 0, logs[-5:]
+        if forced and not supported:
+            assert not runner.enable_supported and any("--enable" in line for line in logs if "OpenSCAD" in line)
+
 if __name__ == "__main__":
     if not EXE:
         print("OpenSCAD no encontrado: se omiten estas pruebas (define OPENSCAD para indicar dónde está)")

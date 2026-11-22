@@ -1155,6 +1155,24 @@ def test_plano_tecnico_desde_la_ventana_encuadra_el_modelo():
         w.settings.sync()
 
 
+def test_consola_no_marca_noerror_como_error():
+    """OpenSCAD 2026 escribe «Status: NoError» en cada cálculo: no es un error. Las palabras ERROR y
+    WARNING enteras sí lo son."""
+    w = window()
+    seen = []
+    real = w.log
+    w.log = lambda text, level="info": seen.append(level)
+    try:
+        for line, level in (("    Status:     NoError", "info"), ("ERROR: Parser error in file x.scad", "error"),
+                            ("WARNING: Ignoring unknown module 'roof'", "warn"), ("ECHO: 3", "echo"),
+                            ("CGAL Cache insert: errors none", "error")):
+            seen.clear()
+            w.log_openscad(line)
+            assert seen == [level], (line, seen)
+    finally:
+        w.log = real
+
+
 def test_calculadora_de_transmision():
     """La calculadora busca al cambiar los datos, admite velocidades, avisa si no hay solución y, al
     aceptar, añade el tren como un grupo (que se deshace de una vez)."""

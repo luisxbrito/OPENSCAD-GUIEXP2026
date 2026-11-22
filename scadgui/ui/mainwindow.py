@@ -955,6 +955,7 @@ class MainWindow(QMainWindow):
         version = self.runner.version()
         if self.runner.exe:
             self.runner.check_backend_support(version)
+            self._warn_experimental()
             self.log(tr("OpenSCAD encontrado: {exe} ({version})").format(
                 exe=self.runner.exe, version=version or tr("versión desconocida")), "info")
             self.units.setText(f"OpenSCAD {version}  ·  {tr('Unidades: mm')}" if version else tr("Unidades: mm"))
@@ -1137,6 +1138,12 @@ class MainWindow(QMainWindow):
         else:
             self.schedule_preview()  # el visor de imágenes resalta con # y necesita otra imagen
         self._sync_model_panel()
+
+    def _warn_experimental(self) -> None:
+        """roof() activado en Preferencias con un OpenSCAD que no tiene funciones experimentales."""
+        if self.runner.exe and not self.runner.enable_supported and self.settings.value("enable_roof", False, bool):
+            self.log(tr("Este OpenSCAD no tiene funciones experimentales (--enable): la opción de roof() de "
+                        "Preferencias no tiene efecto y se calcula sin ella."), "warn")
 
     def _openscad_args(self) -> list:
         """Opciones para OpenSCAD: roof() (si se usa o está activado en Preferencias) y los
@@ -2431,9 +2438,10 @@ class MainWindow(QMainWindow):
 
     def log_openscad(self, line: str) -> None:
         upper = line.upper()
-        if "ERROR" in upper:
+        # Palabras enteras: OpenSCAD 2026 escribe «Status: NoError» en cada cálculo y no es un error.
+        if re.search(r"\bERRORS?\b", upper):
             level = "error"
-        elif "WARNING" in upper or "DEPRECATED" in upper:
+        elif re.search(r"\bWARNINGS?\b", upper) or "DEPRECATED" in upper:
             level = "warn"
         elif upper.startswith("ECHO"):
             level = "echo"
@@ -2572,6 +2580,7 @@ class MainWindow(QMainWindow):
             self.runner.exe = exe
             version = self.runner.version()
             self.runner.check_backend_support(version)
+            self._warn_experimental()
 
             new_backend = self.settings.value("backend", "", str)
             self.runner.backend = new_backend
