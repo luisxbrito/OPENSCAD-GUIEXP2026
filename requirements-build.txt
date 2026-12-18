@@ -1,0 +1,4 @@
+# Para compilar el ejecutable portable a mano. build_portable.py lo hace solo: instala lo que
+# falte de requirements.txt y actualiza PyInstaller, que tiene que conocer la versión de Python.
+-r requirements.txt
+pyinstaller>=6.10,<7

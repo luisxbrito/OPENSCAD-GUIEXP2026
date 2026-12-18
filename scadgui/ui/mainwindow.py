@@ -13,8 +13,9 @@ import time
 from typing import Optional
 
 import numpy as np
-from PySide6.QtCore import QEvent, QItemSelectionModel, QProcess, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QIcon, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QItemSelectionModel, QProcess, QSettings, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices, QGuiApplication, QIcon, QKeySequence,
+                           QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDockWidget, QFileDialog, QFrame,
                                QHBoxLayout,
                                QHeaderView, QLabel, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
@@ -58,6 +59,7 @@ def _resolve_example_path(filename: str) -> str:
 # Marca en los ajustes (con el PID) mientras OpenGL arranca: si al arrancar está puesta por otro
 # proceso, aquel murió dentro del controlador gráfico (ver _build_central).
 GL_STARTING = "gl_starting"
+OPENSCAD_DOWNLOADS = "https://openscad.org/downloads.html"
 GL_SETTLE_MS = 4000
 
 EXAMPLE_RUEDA = _resolve_example_path("rueda_con_eje_giratorio.scad")
@@ -2709,6 +2711,32 @@ class MainWindow(QMainWindow):
         self.units.setText(f"OpenSCAD {version}  ·  {tr('Unidades: mm')}" if version else tr("Unidades: mm"))
 
     def configure_openscad(self) -> None:
+        """Busca OpenSCAD otra vez (por si se acaba de instalar) y, si sigue sin estar, ofrece
+        descargarlo o elegir el ejecutable a mano."""
+        if not self.runner.exe:
+            found = find_openscad(self.settings.value("openscad_path", "", str))
+            if found:
+                self.runner.exe = found
+                version = self.runner.version()
+                self.runner.check_backend_support(version)
+                self.log(tr("OpenSCAD encontrado: {exe} ({version})").format(
+                    exe=found, version=version or tr("versión desconocida")), "info")
+                self.viewer.show_setup_button(False)
+                self.render_view(False)
+                return
+            box = QMessageBox(QMessageBox.Icon.Information, tr("OpenSCAD"),
+                              tr("No se encontró OpenSCAD. Hace falta para ver el resultado real y para exportar.\n\n"
+                                 "Descárgalo e instálalo (después basta con volver a pulsar «Elegir openscad…»), "
+                                 "o elige su ejecutable si ya lo tienes en otra carpeta."), parent=self)
+            download = box.addButton(tr("Descargar OpenSCAD"), QMessageBox.ButtonRole.AcceptRole)
+            choose = box.addButton(tr("Elegir el ejecutable…"), QMessageBox.ButtonRole.ActionRole)
+            box.addButton(tr("Cancelar"), QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is download:
+                QDesktopServices.openUrl(QUrl(OPENSCAD_DOWNLOADS))
+                return
+            if box.clickedButton() is not choose:
+                return
         self.open_preferences()
 
     def _engine_changed(self) -> None:

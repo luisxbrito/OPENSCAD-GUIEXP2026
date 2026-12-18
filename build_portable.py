@@ -4,6 +4,10 @@ Uso:
     python build_portable.py            # dist/OpenSCAD_GUI_Mejorada.exe + ZIP con los ejemplos
     python build_portable.py --no-zip   # solo el .exe
     python build_portable.py --debug    # dist/OpenSCAD_GUI_Mejorada_debug.exe, con consola
+    python build_portable.py --no-install   # sin instalar ni actualizar PyInstaller y las bibliotecas
+
+Antes de compilar instala lo que falte de requirements.txt y actualiza PyInstaller, que tiene que
+conocer la versión de Python con la que se compila (una versión vieja falla o da un .exe roto).
 
 Después de compilar se arranca el ejecutable con --self-test: si no llega a abrir la ventana, la
 compilación falla y se muestra el registro de arranque, en vez de repartir un .exe que no abre.
@@ -42,7 +46,27 @@ def self_test(exe_path: str) -> bool:
     return False
 
 
-def build(create_zip: bool = True, debug: bool = False) -> int:
+MIN_PYTHON = (3, 10)
+
+
+def install_requirements(root: str) -> bool:
+    """Deja este Python listo para compilar: las bibliotecas del programa se instalan solo si faltan
+    o están fuera de rango (sin actualizar las que ya valen: actualizar PySide6 encima de otra
+    versión puede dejarlo a medias), y PyInstaller sí se actualiza, porque tiene que conocer la
+    versión de Python con la que se compila."""
+    if subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True).returncode != 0:
+        subprocess.run([sys.executable, "-m", "ensurepip", "--upgrade"])
+    print("Comprobando las bibliotecas del programa (requirements.txt)…")
+    libs = subprocess.run([sys.executable, "-m", "pip", "install", "-r", os.path.join(root, "requirements.txt")])
+    print("Instalando o actualizando PyInstaller…")
+    pyi = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "pyinstaller>=6.10,<7"])
+    if libs.returncode != 0 or pyi.returncode != 0:
+        print("ERROR: no se pudieron instalar PyInstaller y las bibliotecas (¿hay conexión a internet?).")
+        return False
+    return True
+
+
+def build(create_zip: bool = True, debug: bool = False, install: bool = True) -> int:
     root = os.path.abspath(os.path.dirname(__file__))
     os.chdir(root)
 
@@ -51,14 +75,18 @@ def build(create_zip: bool = True, debug: bool = False) -> int:
     print("==================================================================")
     print(f"Directorio base: {root}")
     print(f"Python: {sys.executable} ({sys.version.split()[0]})")
-
-    # Asegurar que PyInstaller esté instalado
-    try:
-        import PyInstaller
-        print(f"PyInstaller detectado: versión {PyInstaller.__version__}")
-    except ImportError:
-        print("ERROR: PyInstaller no está instalado. Ejecute: pip install pyinstaller")
+    if sys.version_info < MIN_PYTHON:
+        print(f"ERROR: hace falta Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} o más nuevo.")
         return 1
+    if install and not install_requirements(root):
+        return 1
+    # PyInstaller se mira en otro proceso: si se acaba de actualizar, este aún tendría el viejo.
+    found = subprocess.run([sys.executable, "-c", "import PyInstaller; print(PyInstaller.__version__)"],
+                           capture_output=True, text=True)
+    if found.returncode != 0:
+        print("ERROR: PyInstaller no está instalado. Ejecute: python -m pip install -r requirements-build.txt")
+        return 1
+    print(f"PyInstaller detectado: versión {found.stdout.strip()}")
 
     # Asegurar que resources/icon.ico existe
     icon_src = os.path.join(root, "..", "resources", "icons", "openscad.ico")
@@ -125,6 +153,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Compilar OpenSCAD GUI portable")
     parser.add_argument("--no-zip", action="store_true", help="No crear archivo .zip")
     parser.add_argument("--debug", action="store_true", help="Ejecutable con consola, para ver los errores")
+    parser.add_argument("--no-install", action="store_true",
+                        help="No instalar ni actualizar PyInstaller y las bibliotecas antes de compilar")
     args = parser.parse_args()
 
-    sys.exit(build(create_zip=not args.no_zip, debug=args.debug))
+    sys.exit(build(create_zip=not args.no_zip, debug=args.debug, install=not args.no_install))

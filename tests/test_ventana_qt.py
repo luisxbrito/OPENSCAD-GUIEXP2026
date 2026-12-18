@@ -1273,6 +1273,37 @@ def test_main_self_test_y_registro_de_arranque():
     assert "Ventana abierta" in log and "Salida normal (código 0)" in log, log
 
 
+def test_boton_de_openscad_lo_busca_o_ofrece_descargarlo():
+    """Sin OpenSCAD, el botón primero lo vuelve a buscar (por si se acaba de instalar) y lo usa sin
+    preguntar; si sigue sin estar, ofrece descargarlo y abre la página oficial."""
+    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtWidgets import QMessageBox
+    w = window()
+    exe = w.runner.exe
+    real_find, real_open, real_exec = mw.find_openscad, QDesktopServices.openUrl, QMessageBox.exec
+    opened, asked = [], []
+    try:
+        w.runner.exe = ""
+        mw.find_openscad = lambda configured="": exe                    # recién instalado: se encuentra
+        w.configure_openscad()
+        assert w.runner.exe == exe and not asked
+        w.runner.exe = ""
+        mw.find_openscad = lambda configured="": ""                     # sigue sin estar
+        QDesktopServices.openUrl = staticmethod(lambda url: opened.append(url.toString()))
+
+        def choose_download(box):
+            asked.append(box.text())
+            download = next(b for b in box.buttons() if b.text() == "Descargar OpenSCAD")
+            download.click()
+            return 0
+        QMessageBox.exec = choose_download
+        w.configure_openscad()
+        assert asked and opened == [mw.OPENSCAD_DOWNLOADS] and w.runner.exe == ""
+    finally:
+        mw.find_openscad, QDesktopServices.openUrl, QMessageBox.exec = real_find, real_open, real_exec
+        w.runner.exe = exe
+
+
 def test_calculadora_de_transmision():
     """La calculadora busca al cambiar los datos, admite velocidades, avisa si no hay solución y, al
     aceptar, añade el tren como un grupo (que se deshace de una vez)."""

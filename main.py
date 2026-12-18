@@ -66,9 +66,19 @@ def native_message(title: str, text: str) -> None:
     print(f"{title}\n{text}", file=sys.stderr)
 
 
+MIN_PYTHON = (3, 10)
+
+
 def main() -> int:
     log = StartupLog(LOG_PATH)
     log.write(f"Python {sys.version.split()[0]} · frozen={getattr(sys, 'frozen', False)} · {sys.executable}")
+    if sys.version_info < MIN_PYTHON:
+        log.write("Python demasiado viejo")
+        native_message("OpenSCAD GUI Mejorada",
+                       f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+ is required / Hace falta Python "
+                       f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]} o más nuevo (este es el {sys.version.split()[0]}).\n\n"
+                       "https://www.python.org/downloads/")
+        return 1
     self_test = SELF_TEST in sys.argv[1:]
     args = [a for a in sys.argv[1:] if a != SELF_TEST]
     try:

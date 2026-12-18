@@ -1,4 +1,6 @@
-PySide6>=6.5
-pyqtgraph>=0.13.3
-PyOpenGL>=3.1.7
-numpy>=1.24
+# Bibliotecas del programa. Los límites superiores dejan fuera la siguiente versión mayor, que
+# puede cambiar la API; probado con PySide6 6.12, pyqtgraph 0.14, PyOpenGL 3.1.10 y numpy 2.5.
+PySide6>=6.5,<7
+pyqtgraph>=0.13.3,<0.15
+PyOpenGL>=3.1.7,<4
+numpy>=1.24,<3

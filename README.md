@@ -216,10 +216,15 @@ Masks are subtracted from the selected part in one step.
   should work, but they have not been tested.
 - Python 3.10 or newer.
 - [OpenSCAD](https://openscad.org/downloads.html) 2021.01 or newer, installed or as a portable copy
-  next to the program. Without it you get the approximate preview and no export.
+  next to the program. Without it you get the approximate preview and no export. The program finds it
+  in the usual folders, next to itself or on the PATH; if it is missing, *Choose OpenSCAD…* offers to
+  open the download page, and after installing it the same button picks it up.
 
 ### Run it
-On Windows, double-click `run.bat`: it installs the packages the first time and starts the program.
+On Windows, double-click `run.bat`. It finds Python (the `py` launcher or `python`), checks that it
+  is 3.10 or newer, installs the libraries from `requirements.txt` the first time (only what is missing,
+  so it never upgrades a working installation) and starts the program. If something is missing it
+  says what and where to get it.
 Elsewhere:
 
 ```bash
@@ -241,10 +246,12 @@ crashes inside native libraries. `python main.py --self-test` opens the window, 
 
 ### Portable Windows build
 ```bash
-python -m pip install pyinstaller
 python build_portable.py
 ```
-This produces `dist/OpenSCAD_GUI_Mejorada.exe` and a zip with the examples. OpenSCAD is not bundled.
+It installs what is missing from `requirements.txt` and installs or upgrades PyInstaller (it has to
+know the Python version it builds with; an old one fails or makes a broken executable), then produces
+`dist/OpenSCAD_GUI_Mejorada.exe` and a zip with the examples. OpenSCAD is not bundled.
+`--no-install` skips the installation step.
 After building, the script starts the executable with `--self-test` and fails, printing the startup
 log, if the window does not open. `python build_portable.py --debug` builds
 `OpenSCAD_GUI_Mejorada_debug.exe` with a console window, so errors are shown as they happen.
