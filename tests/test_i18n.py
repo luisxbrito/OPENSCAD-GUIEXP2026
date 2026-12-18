@@ -52,7 +52,9 @@ def _string_args(call: ast.Call, positions, keywords):
 def interface_strings() -> set:
     """Todos los textos que la interfaz traduce."""
     out = set()
-    for path in glob.glob(os.path.join(ROOT, "scadgui", "**", "*.py"), recursive=True):
+    paths = glob.glob(os.path.join(ROOT, "scadgui", "**", "*.py"), recursive=True)
+    paths.append(os.path.join(ROOT, "main.py"))      # los mensajes de arranque también se traducen
+    for path in paths:
         if path.endswith("i18n.py"):
             continue
         for node in ast.walk(ast.parse(open(path, encoding="utf-8").read())):

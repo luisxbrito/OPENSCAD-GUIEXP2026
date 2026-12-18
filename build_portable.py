@@ -3,6 +3,10 @@
 Uso:
     python build_portable.py            # dist/OpenSCAD_GUI_Mejorada.exe + ZIP con los ejemplos
     python build_portable.py --no-zip   # solo el .exe
+    python build_portable.py --debug    # dist/OpenSCAD_GUI_Mejorada_debug.exe, con consola
+
+Después de compilar se arranca el ejecutable con --self-test: si no llega a abrir la ventana, la
+compilación falla y se muestra el registro de arranque, en vez de repartir un .exe que no abre.
 """
 
 from __future__ import annotations
@@ -15,7 +19,30 @@ import sys
 import zipfile
 
 
-def build(create_zip: bool = True) -> int:
+def self_test(exe_path: str) -> bool:
+    """Arranca el ejecutable con --self-test (sin mostrar la ventana) y mira que salga bien."""
+    log_path = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "OpenSCAD-GUI-Mejorada",
+                            "startup.log")
+    print("Probando el ejecutable (--self-test)…")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    try:
+        run = subprocess.run([exe_path, "--self-test"], env=env, timeout=180)
+        code = run.returncode
+    except subprocess.TimeoutExpired:
+        code = None
+    log = ""
+    if os.path.isfile(log_path):
+        with open(log_path, encoding="utf-8", errors="replace") as fh:
+            log = fh.read()
+    if code == 0 and "Ventana abierta" in log:
+        print("  OK: la ventana se abre.")
+        return True
+    print(f"ERROR: el ejecutable no arrancó (código {code}). Registro de arranque ({log_path}):")
+    print(log or "  (vacío: el proceso murió antes de escribir nada)")
+    return False
+
+
+def build(create_zip: bool = True, debug: bool = False) -> int:
     root = os.path.abspath(os.path.dirname(__file__))
     os.chdir(root)
 
@@ -55,12 +82,13 @@ def build(create_zip: bool = True) -> int:
     ]
 
     print(f"Ejecutando: {' '.join(cmd)}")
-    result = subprocess.run(cmd)
+    env = dict(os.environ, SCADGUI_CONSOLE="1" if debug else "0")
+    result = subprocess.run(cmd, env=env)
     if result.returncode != 0:
         print("ERROR durante la compilación con PyInstaller.")
         return result.returncode
 
-    exe_path = os.path.join(dist_dir, "OpenSCAD_GUI_Mejorada.exe")
+    exe_path = os.path.join(dist_dir, "OpenSCAD_GUI_Mejorada_debug.exe" if debug else "OpenSCAD_GUI_Mejorada.exe")
     if not os.path.isfile(exe_path):
         print(f"ERROR: No se encontró el ejecutable en {exe_path}")
         return 1
@@ -70,8 +98,10 @@ def build(create_zip: bool = True) -> int:
     print("Ejecutable generado:")
     print(f"  Ruta:   {exe_path}")
     print(f"  Tamaño: {exe_size_mb:.2f} MB")
+    if not self_test(exe_path):
+        return 1
 
-    if create_zip:
+    if create_zip and not debug:
         zip_path = os.path.join(dist_dir, "OpenSCAD_GUI_Mejorada_Portable.zip")
         print(f"Empaquetando en ZIP portable: {zip_path}")
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -94,6 +124,7 @@ def build(create_zip: bool = True) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Compilar OpenSCAD GUI portable")
     parser.add_argument("--no-zip", action="store_true", help="No crear archivo .zip")
+    parser.add_argument("--debug", action="store_true", help="Ejecutable con consola, para ver los errores")
     args = parser.parse_args()
 
-    sys.exit(build(create_zip=not args.no_zip))
+    sys.exit(build(create_zip=not args.no_zip, debug=args.debug))

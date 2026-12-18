@@ -6,6 +6,10 @@ import sys
 
 block_cipher = None
 
+# build_portable.py --debug pone SCADGUI_CONSOLE=1: ejecutable con consola, para ver los errores.
+CONSOLE = os.environ.get("SCADGUI_CONSOLE") == "1"
+EXE_NAME = "OpenSCAD_GUI_Mejorada_debug" if CONSOLE else "OpenSCAD_GUI_Mejorada"
+
 APP_ROOT = os.path.abspath(SPECPATH)
 
 datas = [
@@ -80,14 +84,14 @@ exe_standalone = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='OpenSCAD_GUI_Mejorada',
+    name=EXE_NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=False,
+    console=CONSOLE,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

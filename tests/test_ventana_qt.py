@@ -1228,6 +1228,51 @@ def test_filetes_interiores_desde_la_ventana():
         QInputDialog.getDouble, QMessageBox.warning = real_ask, real_warn
 
 
+def test_arranque_seguro_del_visor_opengl():
+    """Si otro proceso dejó la marca de «iniciando OpenGL» (murió dentro del controlador gráfico),
+    la ventana arranca con el visor de imágenes, lo deja así en los ajustes y lo dice en la consola.
+    La marca de este mismo proceso no cuenta, y una salida normal la quita."""
+    import os as _os
+    settings = QSettings("OpenSCAD-GUI-Mejorada", "app")
+    viewer = settings.value("viewer")
+    try:
+        settings.setValue("viewer", "gl")
+        settings.setValue(mw.GL_STARTING, str(_os.getpid() + 100000))
+        language = settings.value("language")
+        settings.setValue("language", "es")
+        try:
+            w = mw.MainWindow("")                                   # window() exige OpenGL
+        finally:
+            settings.setValue("language", language) if language is not None else settings.remove("language")
+        app.processEvents()                                         # los avisos de arranque van aquí
+        assert not w.gl and settings.value("viewer") == "image" and settings.value(mw.GL_STARTING) is None
+        assert "OpenGL" in w.console.toPlainText() and "Ver › Visor OpenGL" in w.console.toPlainText()
+        settings.setValue("viewer", "gl")
+        settings.setValue(mw.GL_STARTING, str(_os.getpid()))        # la de este proceso: no es un cuelgue
+        w = window()
+        assert w.gl and settings.value("viewer") == "gl"
+        w._gl_started()
+        assert settings.value(mw.GL_STARTING) is None
+    finally:
+        settings.remove(mw.GL_STARTING)
+        if viewer is None:
+            settings.remove("viewer")
+        else:
+            settings.setValue("viewer", viewer)
+
+
+def test_main_self_test_y_registro_de_arranque():
+    """python main.py --self-test abre la ventana, sale con 0 y deja el registro de arranque."""
+    import subprocess
+    run = subprocess.run([sys.executable, os.path.join(ROOT, "main.py"), "--self-test"], capture_output=True,
+                         text=True, timeout=180, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert run.returncode == 0 and "self-test OK" in run.stdout, run.stdout + run.stderr
+    import main as entry
+    with open(entry.LOG_PATH, encoding="utf-8") as fh:
+        log = fh.read()
+    assert "Ventana abierta" in log and "Salida normal (código 0)" in log, log
+
+
 def test_calculadora_de_transmision():
     """La calculadora busca al cambiar los datos, admite velocidades, avisa si no hay solución y, al
     aceptar, añade el tren como un grupo (que se deshace de una vez)."""

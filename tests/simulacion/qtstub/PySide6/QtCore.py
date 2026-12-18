@@ -19,6 +19,8 @@ class QSettings:
     def __init__(self, *a): pass
     def value(self, key, default=None, type=None): return QSettings.store.get(key, default)
     def setValue(self, key, v): QSettings.store[key] = v
+    def remove(self, key): QSettings.store.pop(key, None)
+    def sync(self): pass
 class QTimer(Dummy):
     @staticmethod
     def singleShot(ms, fn): fn()

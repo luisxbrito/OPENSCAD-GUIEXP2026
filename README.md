@@ -230,7 +230,14 @@ python main.py part.scad       # open a file
 
 The interface starts in Spanish; change it in *Edit › Preferences*. If the 3D view does not work on
 your machine, untick *View › OpenGL viewport* and restart: the program falls back to images rendered
-by OpenSCAD.
+by OpenSCAD. If the program closed while starting the OpenGL view (a graphics driver, a virtual
+machine or a remote desktop can do that), the next start uses the image viewer by itself and says so.
+
+If it does not start or closes on its own, look at the startup log:
+`%LOCALAPPDATA%\OpenSCAD-GUI-Mejorada\startup.log` on Windows (`~/.local/state/OpenSCAD-GUI-Mejorada`
+elsewhere). It records the Python and Qt versions, which viewer was used and any error, including
+crashes inside native libraries. `python main.py --self-test` opens the window, closes it and returns
+0 if everything works.
 
 ### Portable Windows build
 ```bash
@@ -238,6 +245,9 @@ python -m pip install pyinstaller
 python build_portable.py
 ```
 This produces `dist/OpenSCAD_GUI_Mejorada.exe` and a zip with the examples. OpenSCAD is not bundled.
+After building, the script starts the executable with `--self-test` and fails, printing the startup
+log, if the window does not open. `python build_portable.py --debug` builds
+`OpenSCAD_GUI_Mejorada_debug.exe` with a console window, so errors are shown as they happen.
 
 ## Before you machine or print anything
 

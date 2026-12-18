@@ -55,6 +55,11 @@ def _resolve_example_path(filename: str) -> str:
     return candidates[-1]
 
 
+# Marca en los ajustes (con el PID) mientras OpenGL arranca: si al arrancar está puesta por otro
+# proceso, aquel murió dentro del controlador gráfico (ver _build_central).
+GL_STARTING = "gl_starting"
+GL_SETTLE_MS = 4000
+
 EXAMPLE_RUEDA = _resolve_example_path("rueda_con_eje_giratorio.scad")
 EXAMPLE_PLACA = _resolve_example_path("placa_agujeros.scad")
 EXPORT_FILTERS = ("STL (*.stl);;3MF (*.3mf);;OBJ (*.obj);;OFF (*.off);;AMF (*.amf);;"
@@ -589,7 +594,7 @@ class MainWindow(QMainWindow):
 
         for m in (m_file, m_edit, self.view_menu, m_design, ayuda_m):
             m.setWindowFlags(m.windowFlags() | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Popup)
-            m.aboutToShow.connect(m.raise_)
+            m.aboutToShow.connect(lambda m=m: m.raise_())   # con el slot directo PySide avisa en cada menú
 
     def _build_toolbars(self) -> None:
         tb = QToolBar(tr("Principal"))
@@ -640,7 +645,20 @@ class MainWindow(QMainWindow):
         self._gl_error = ""
         self.ghosts: dict = {}
         self._drawing_job = None   # (stl temporal, archivo de la lámina, datos) mientras OpenSCAD calcula
+        self._gl_crashed = False
+        starting = str(self.settings.value(GL_STARTING, "", str) or "")
+        if self.settings.value("viewer", "gl", str) != "image" and starting and starting != str(os.getpid()):
+            # El arranque anterior no llegó a terminar de iniciar OpenGL: el proceso murió dentro del
+            # controlador gráfico (sin excepción de Python que capturar). Se arranca con el visor de
+            # imágenes y queda así hasta que el usuario vuelva a activar OpenGL.
+            self.settings.setValue("viewer", "image")
+            self.settings.remove(GL_STARTING)
+            self._gl_crashed = True
         if self.settings.value("viewer", "gl", str) != "image":
+            self.settings.setValue(GL_STARTING, str(os.getpid()))   # otro proceso que la vea sabrá que este murió
+            self.settings.sync()
+            QTimer.singleShot(GL_SETTLE_MS, self._gl_started)
+            QApplication.instance().aboutToQuit.connect(self._gl_started)   # salida normal antes de tiempo
             try:
                 from .viewer3d import Viewer3D
                 self.viewer = Viewer3D()
@@ -651,6 +669,7 @@ class MainWindow(QMainWindow):
                 self.viewer.edgeFinish.connect(self.finish_edges)
             except Exception as exc:  # noqa: BLE001 - falta una biblioteca o falla OpenGL
                 self._gl_error = f"{type(exc).__name__}: {exc}"
+                self.settings.remove(GL_STARTING)
         if not self.gl:
             from .viewer import Viewport
             self.viewer = Viewport()
@@ -969,6 +988,10 @@ class MainWindow(QMainWindow):
         else:
             self.log(tr("No se encontró OpenSCAD. Instálalo desde openscad.org o elige el ejecutable en "
                         "Archivo › Preferencias…"), "warn")
+        if self._gl_crashed:
+            self.log(tr("La última vez el programa se cerró al iniciar el visor OpenGL (suele ser el controlador "
+                        "gráfico, una máquina virtual o un escritorio remoto). Se usa el visor de imágenes; para "
+                        "volver a probar OpenGL: Ver › Visor OpenGL."), "warn")
         if self._gl_error:
             self.log(tr("Visor OpenGL no disponible ({error}). Se usa el visor de imágenes. "
                         "Instala lo necesario con:  python -m pip install pyqtgraph PyOpenGL numpy").format(
@@ -2719,8 +2742,13 @@ class MainWindow(QMainWindow):
                           f"{tr('Crea sólidos con botones; cada acción se traduce a código OpenSCAD que puedes ver, editar y guardar.')}<br><br>"
                           f"OpenSCAD: {html.escape(self.runner.exe or tr('no encontrado'))}")
 
+    def _gl_started(self) -> None:
+        """OpenGL ya se ha iniciado y pintado sin tumbar el proceso: el siguiente arranque puede usarlo."""
+        self.settings.remove(GL_STARTING)
+
     def closeEvent(self, event) -> None:
         if self.maybe_save():
+            self.settings.remove(GL_STARTING)
             if getattr(self, "_is_fullscreen", False):
                 self.set_fullscreen(False)
             self.settings.setValue("geometry", self.saveGeometry())
